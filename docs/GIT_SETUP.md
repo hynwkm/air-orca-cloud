@@ -70,15 +70,15 @@ git pull
 
 ## 명령어 요약
 
-| 명령어 | 기능 |
-|---|---|
-| `git config --global user.name / user.email` | 작성자 이름/이메일 설정 |
-| `git clone URL` | 저장소 복제 |
-| `git branch` | 브랜치 목록 확인 |
-| `git checkout -b 이름` | 브랜치 생성 및 이동 |
-| `git checkout 이름` | 브랜치 이동 |
-| `git add .` | 변경 파일 스테이징 |
-| `git commit -m "메시지"` | 커밋 기록 |
-| `git push` | 원격 브랜치로 업로드 |
-| `git pull` | 원격 변경 사항 가져오기 |
-| `git merge main` | `main` 변경 사항을 현재 브랜치에 병합 |
+| 명령어                                          | 기능                       |
+|----------------------------------------------|--------------------------|
+| `git config --global user.name / user.email` | 작성자 이름/이메일 설정            |
+| `git clone URL`                              | 저장소 복제                   |
+| `git branch`                                 | 브랜치 목록 확인                |
+| `git checkout -b 이름`                         | 브랜치 생성 및 이동              |
+| `git checkout 이름`                            | 브랜치 이동                   |
+| `git add .`                                  | 변경 파일 스테이징               |
+| `git commit -m "메시지"`                        | 커밋 기록                    |
+| `git push`                                   | 원격 브랜치로 업로드              |
+| `git pull`                                   | 원격 변경 사항 가져오기            |
+| `git merge main`                             | `main` 변경 사항을 현재 브랜치에 병합 |
