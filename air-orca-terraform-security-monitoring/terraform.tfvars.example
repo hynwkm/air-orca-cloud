@@ -1,0 +1,31 @@
+# terraform.tfvars로 복사한 뒤 실제 리소스 이름·ARN으로 교체한다.
+env = {
+  region                = "ap-northeast-2"
+  waf_region            = "us-east-1"
+  name_prefix           = "air-orca-dev"
+  grafana_role_name     = "example-grafana-role"
+  booking_function_name = "example-booking-worker"
+  booking_dlq_name      = "example-booking-dlq.fifo"
+
+  # 선택 설정. 기본은 WAF Count, Grafana 정책 관리, SNS 알림 없음이다.
+  # enforce_waf_rules     = true
+  # manage_grafana_policy = false
+  # alarm_topic_arns      = ["arn:aws:sns:ap-northeast-2:123456789012:booking-alerts"]
+  # waf_logging           = { log_group_arn = "arn:aws:logs:us-east-1:123456789012:log-group:aws-waf-logs-air-orca-dev" }
+
+  # 서비스 역할을 외부에서 관리할 때도 함수별 알람을 켤 수 있다.
+  # additional_function_names = { lookup = "example-lookup", intake = "example-intake" }
+
+  # 이 루트에서 역할 4개를 생성할 때는 아래 블록의 주석을 풀고 실제 값을 입력한다.
+  # service_iam = {
+  #   lookup_function_name = "example-lookup"
+  #   intake_function_name = "example-intake"
+  #   booking_queue_arn    = "arn:aws:sqs:ap-northeast-2:123456789012:example-booking.fifo"
+  #   proxy_resource_id    = "prx-0123456789abcdef0"
+  #   db_users             = { lookup = "booking_reader", worker = "booking_writer" }
+  #   secret_arns = {
+  #     lookup = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:example/reader-AbCdEf"
+  #     worker = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:example/writer-XyZaBc"
+  #   }
+  # }
+}
