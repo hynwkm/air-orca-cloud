@@ -1,0 +1,224 @@
+# IAM Role for Search Flight Function
+
+resource "aws_iam_role" "search_flights" {
+  name = "airline-search-flights-lambda-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "sts:AssumeRole"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "search_flights" {
+  name = "airline-search-flights-policy"
+  role = aws_iam_role.search_flights.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "elasticache:Connect"
+        ]
+        Resource = [
+          var.elasticache_cache_arn,
+          var.elasticache_user_arn
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "rds-db:connect"
+        ]
+        Resource = var.rds_proxy_db_user_arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "search_flights" {
+  role       = aws_iam_role.search_flights.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+# IAM Role for Get Seat Availability Function
+
+resource "aws_iam_role" "get_seat_availability" {
+  name = "airline-get-seat-availability-lambda-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "sts:AssumeRole"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "get_seat_availability" {
+  name = "airline-get-seat-availability-policy"
+  role = aws_iam_role.get_seat_availability.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "rds-db:connect"
+        ]
+        Resource = var.rds_proxy_db_user_arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "get_seat_availability" {
+  role       = aws_iam_role.get_seat_availability.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+# IAM Role for Create Reservation Function
+
+resource "aws_iam_role" "create_reservation" {
+  name = "airline-create-reservation-lambda-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "sts:AssumeRole"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "create_reservation" {
+  name = "airline-create-reservation-policy"
+  role = aws_iam_role.create_reservation.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "sqs:SendMessage",
+
+        ]
+        Resource = var.reservation_queue_arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "create_reservation" {
+  role       = aws_iam_role.create_reservation.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+# IAM Role for Process Reservation Function
+
+resource "aws_iam_role" "process_reservation" {
+  name = "airline-process-reservation-lambda-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "sts:AssumeRole"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "process_reservation" {
+  name = "airline-process-reservation-policy"
+  role = aws_iam_role.process_reservation.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes",
+          "sqs:ChangeMessageVisibility",
+          "rds-db:Connect"
+        ]
+        Resource = var.reservation_queue_arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "process_reservation" {
+  role       = aws_iam_role.process_reservation.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+# IAM Role for Invoke Payment Function
+
+resource "aws_iam_role" "handle_payment" {
+  name = "airline-handle-payment-lambda-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "sts:AssumeRole"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "handle_payment" {
+  name = "airline-handle-payment-policy"
+  role = aws_iam_role.handle_payment.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "rds-db:connect"
+        ]
+        Resource = var.rds_proxy_db_user_arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "handle_payment_logs" {
+  role       = aws_iam_role.handle_payment.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}

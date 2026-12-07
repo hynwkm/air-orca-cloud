@@ -30,18 +30,10 @@ output "process_reservation_consumer_name" {
   value = aws_lambda_function.process_reservation_worker.function_name
 }
 
-output "handle_payment_producer_arn" {
-  value = aws_lambda_function.handle_payment_handler.arn
+output "handle_payment_invoke_arn" {
+  value = aws_lambda_function.handle_payment_handler.invoke_arn
 }
 
-output "handle_payment_producer_name" {
+output "handle_payment_function_name" {
   value = aws_lambda_function.handle_payment_handler.function_name
-}
-
-output "process_payment_consumer_arn" {
-  value = aws_lambda_function.process_payment_worker.arn
-}
-
-output "process_payment_consumer_name" {
-  value = aws_lambda_function.process_payment_worker.function_name
 }

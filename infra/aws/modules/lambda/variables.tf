@@ -20,3 +20,8 @@ variable "rds_proxy_db_user_arn" {
   description = "RDS Proxy db user ARN for IAM auth"
   type        = string
 }
+
+variable "reservation_queue_arn" {
+  description = "Reservation SQS ARN"
+  type        = string
+}
