@@ -1,8 +1,8 @@
 -- ============================================================
 -- AIR ORCA - Airline Reservation Database
 -- Target DB : MySQL 8.0
--- Schema    : airline
--- Purpose   : AWS RDS MySQL
+-- Schema    : MYSQL_DATABASE 환경변수로 선택된 DB
+-- Purpose   : AWS aurora MySQL
 --             -> MySQL Native Replication
 --             -> On-premises MySQL Replica
 --
@@ -13,9 +13,11 @@
 -- 주의:
 --   Docker 공식 MySQL 이미지의 최초 초기화 시 실행되는 파일입니다.
 --   기존 데이터 디렉터리가 초기화된 상태라면 자동 재실행되지 않습니다.
+--   단독 DB 테스트용으로 자동 실행하며, 실제 AWS 연동 시에는
+--   이 파일을 init/ 외부로 이동하고 Source의 일관된 스냅샷을 복원합니다.
+--   수동 실행 시 mysql --database=<DB명> 옵션으로 DB를 지정합니다.
 -- ============================================================
 
-USE airline;
 
 SET NAMES utf8mb4;
 
@@ -359,6 +361,7 @@ SELECT
     ENGINE,
     TABLE_COLLATION
 FROM information_schema.TABLES
-WHERE TABLE_SCHEMA = 'airline'
+WHERE TABLE_SCHEMA = DATABASE()
   AND TABLE_TYPE = 'BASE TABLE'
 ORDER BY TABLE_NAME;
+
