@@ -1,0 +1,68 @@
+
+services:
+  mysql-replica:
+    # MySQL 공식 이미지->AWS aurora MYSQL 확인
+    image: mysql:8.0
+    container_name: mysql-replica
+
+    # 자동 재시작
+    restart: always
+
+    # DB 환경변수
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+
+    # Docker 네트워크
+    networks:
+      - db-network
+
+    # 데이터 및 설정 파일
+    volumes:
+      # RAID 10 데이터 저장소, Z는 SELinux 대응
+      - /srv/mysql-data:/var/lib/mysql:Z
+
+      # MySQL 설정 파일
+      - ./mysql/conf/my.cnf:/etc/mysql/conf.d/my.cnf:ro,Z
+
+      # 최초 사용자 및 스키마 생성 스크립트
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro,Z
+
+    # Docker Secrets
+    secrets:
+      - mysql_root_password
+      - db_auditor_password
+      - web_reader_password
+
+    # DB 헬스체크
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$(cat /run/secrets/mysql_root_password)\" --silent"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+    # 정상 종료 대기
+    stop_grace_period: 1m
+
+
+# Docker 네트워크-was와 연결
+networks:
+  db-network:
+    name: db-network
+    driver: bridge
+
+# Docker Secrets
+secrets:
+  mysql_root_password:
+    file: ./secrets/mysql_root_password.txt
+
+  db_auditor_password:
+    file: ./secrets/db_auditor_password.txt
+
+  web_reader_password:
+    file: ./secrets/web_reader_password.txt
