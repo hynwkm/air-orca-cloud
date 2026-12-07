@@ -10,6 +10,7 @@ set -Eeuo pipefail
 ROOT_PASSWORD="$(cat /run/secrets/mysql_root_password)"
 AUDITOR_PASSWORD="$(cat /run/secrets/db_auditor_password)"
 WEB_PASSWORD="$(cat /run/secrets/web_reader_password)"
+MONITOR_PASSWORD="$(cat /run/secrets/db_monitor_password)"
 
 DATABASE_NAME="${MYSQL_DATABASE:?MYSQL_DATABASE is not set}"
 
@@ -24,7 +25,7 @@ fi
 # 작은따옴표, 역슬래시, 공백, 줄바꿈 등은 허용하지 않음
 PASSWORD_REGEX='^[a-zA-Z0-9_@#%+=.,:!-]{16,128}$'
 
-for PASSWORD in "$ROOT_PASSWORD" "$AUDITOR_PASSWORD" "$WEB_PASSWORD"; do
+for PASSWORD in "$ROOT_PASSWORD" "$AUDITOR_PASSWORD" "$WEB_PASSWORD" "$MONITOR_PASSWORD"; do
     if [[ ! "$PASSWORD" =~ $PASSWORD_REGEX ]]; then
         echo "[ERROR] Password format is invalid."
         echo "[ERROR] Use 16-128 characters from the allowed set."
@@ -71,6 +72,15 @@ IDENTIFIED BY '${WEB_PASSWORD}';
 GRANT SELECT
 ON \`${DATABASE_NAME}\`.*
 TO 'web_reader'@'%';
+
+
+-- 모니터링 전용 계정
+CREATE USER 'db_monitor'@'%'
+IDENTIFIED BY '${MONITOR_PASSWORD}';
+
+GRANT PROCESS, REPLICATION CLIENT
+ON *.*
+TO 'db_monitor'@'%';
 
 SQL
 
