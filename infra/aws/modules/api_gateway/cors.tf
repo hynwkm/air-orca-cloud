@@ -1,6 +1,7 @@
-# trivy:ignore:AWS-0004
-# checkov:skip=CKV2_AWS_53: CORS preflight OPTIONS 요청에는 별도 요청 검증이 필요하지 않음
+#trivy:ignore:AWS-0004
 resource "aws_api_gateway_method" "flights_options" {
+  #checkov:skip=CKV2_AWS_53: CORS preflight OPTIONS 요청에는 별도 요청 검증이 필요하지 않음
+
   rest_api_id   = aws_api_gateway_rest_api.airline.id
   resource_id   = aws_api_gateway_resource.flights.id
   http_method   = "OPTIONS"
@@ -8,6 +9,8 @@ resource "aws_api_gateway_method" "flights_options" {
 }
 
 resource "aws_api_gateway_integration" "flights_options" {
+  #checkov:skip=CKV2_AWS_53: CORS preflight OPTIONS 요청에는 별도 요청 검증이 필요하지 않음
+
   rest_api_id = aws_api_gateway_rest_api.airline.id
   resource_id = aws_api_gateway_resource.flights.id
   http_method = aws_api_gateway_method.flights_options.http_method

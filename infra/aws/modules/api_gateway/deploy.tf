@@ -24,11 +24,13 @@ resource "aws_api_gateway_deployment" "airline" {
   }
 }
 
-# trivy:ignore:AWS-0003
-# checkov:skip=CKV_AWS_120: 정적 데이터 캐싱은 ElastiCache에서 처리
-# checkov:skip=CKV2_AWS_29: AWS WAF는 초기 구현 범위에서 제외하고 추후 도입 예정
-# checkov:skip=CKV2_AWS_51: Lambda 프록시 통합을 사용하므로 백엔드 인증용 클라이언트 인증서가 필요하지 않음
+#trivy:ignore:AWS-0003
 resource "aws_api_gateway_stage" "airline" {
+  #checkov:skip=CKV2_AWS_51: Lambda 프록시 통합을 사용하므로 백엔드 인증용 클라이언트 인증서가 필요하지 않음
+  #checkov:skip=CKV2_AWS_29: AWS WAF는 초기 구현 범위에서 제외하고 추후 도입 예정
+  #checkov:skip=CKV_AWS_73: X-Ray 추적은 초기 구현 범위에서 제외
+  #checkov:skip=CKV_AWS_120: 정적 데이터 캐싱은 ElastiCache에서 처리
+
   rest_api_id   = aws_api_gateway_rest_api.airline.id
   deployment_id = aws_api_gateway_deployment.airline.id
   stage_name    = var.environment
@@ -48,6 +50,8 @@ resource "aws_api_gateway_stage" "airline" {
 }
 
 resource "aws_api_gateway_method_settings" "airline" {
+  #checkov:skip=CKV_AWS_225: API Gateway 캐싱 대신 ElastiCache 사용
+
   rest_api_id = aws_api_gateway_rest_api.airline.id
   stage_name  = aws_api_gateway_stage.airline.stage_name
   method_path = "*/*"

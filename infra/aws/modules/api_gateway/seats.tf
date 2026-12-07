@@ -10,9 +10,10 @@ resource "aws_api_gateway_resource" "seats" {
   path_part   = "seats"
 }
 
-# trivy:ignore:AWS-0004
-# checkov:skip=CKV_AWS_59: 비로그인 사용자도 이용할 수 있는 공개 API
+#trivy:ignore:AWS-0004
 resource "aws_api_gateway_method" "get_seat_availability" {
+  #checkov:skip=CKV_AWS_59: 비로그인 사용자도 이용할 수 있는 공개 API
+
   rest_api_id   = aws_api_gateway_rest_api.airline.id
   resource_id   = aws_api_gateway_resource.seats.id
   http_method   = "GET"

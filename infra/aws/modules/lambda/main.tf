@@ -14,10 +14,12 @@ data "archive_file" "search_flights_package" {
 
 # lambda function
 
-# trivy:ignore:AWS-0066
-# checkov:skip=CKV_AWS_116: API Gateway 동기 호출 Lambda로 DLQ 적용 대상이 아니며, 오류 및 재시도는 별도 처리
-# checkov:skip=CKV_AWS_272: Lambda 코드 서명은 초기 구현 범위에서 제외하고 추후 CI/CD 보안 강화 시 도입 예정
+#trivy:ignore:AWS-0066
 resource "aws_lambda_function" "search_flights_lambda" {
+  #checkov:skip=CKV_AWS_50: Lambda X-Ray 추적은 초기 구현 범위에서 제외
+  #checkov:skip=CKV_AWS_116: API Gateway 동기 호출 Lambda로 DLQ 적용 대상이 아님
+  #checkov:skip=CKV_AWS_272: Lambda 코드 서명은 추후 CI/CD 보안 강화 시 도입 예정
+
   filename                       = "index.zip"
   function_name                  = "search_flights_func"
   role                           = aws_iam_role.search_flights_lambda_role.arn
