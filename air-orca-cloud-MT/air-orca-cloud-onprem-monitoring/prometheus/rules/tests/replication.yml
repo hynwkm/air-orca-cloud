@@ -1,0 +1,56 @@
+rule_files:
+  - /etc/prometheus/rules/onprem_alerts.yml
+evaluation_interval: 15s
+
+tests:
+  - name: exporter, DB 인증, 복제 지표 누락, 스레드 중단, 지연 구분
+    interval: 15s
+    input_series:
+      - series: 'up{job="onprem-mysql",instance="exporter-down"}'
+        values: '0x8'
+      - series: 'up{job="onprem-mysql",instance="auth-failed"}'
+        values: '1x8'
+      - series: 'mysql_up{job="onprem-mysql",instance="auth-failed"}'
+        values: '0x8'
+      - series: 'up{job="onprem-mysql",instance="no-channel"}'
+        values: '1x8'
+      - series: 'mysql_up{job="onprem-mysql",instance="no-channel"}'
+        values: '1x8'
+      - series: 'up{job="onprem-mysql",instance="stopped"}'
+        values: '1x8'
+      - series: 'mysql_up{job="onprem-mysql",instance="stopped"}'
+        values: '1x8'
+      - series: 'mysql_slave_status_slave_io_running{job="onprem-mysql",instance="stopped"}'
+        values: '0x8'
+      - series: 'mysql_slave_status_slave_sql_running{job="onprem-mysql",instance="stopped"}'
+        values: '1x8'
+      - series: 'up{job="onprem-mysql",instance="delayed"}'
+        values: '1x8'
+      - series: 'mysql_up{job="onprem-mysql",instance="delayed"}'
+        values: '1x8'
+      - series: 'mysql_slave_status_replica_io_running{job="onprem-mysql",instance="delayed"}'
+        values: '1x8'
+      - series: 'mysql_slave_status_replica_sql_running{job="onprem-mysql",instance="delayed"}'
+        values: '1x8'
+      - series: 'mysql_slave_status_seconds_behind_source{job="onprem-mysql",instance="delayed"}'
+        values: '70x8'
+    promql_expr_test:
+      - expr: 'count by (alertname, instance) (ALERTS{job="onprem-mysql",alertstate="firing"})'
+        eval_time: 2m
+        exp_samples:
+          - labels: '{alertname="OnPremExporterDownWarning",instance="exporter-down"}'
+            value: 1
+          - labels: '{alertname="OnPremExporterDownCritical",instance="exporter-down"}'
+            value: 1
+          - labels: '{alertname="OnPremMysqlConnectionFailed",instance="auth-failed"}'
+            value: 1
+          - labels: '{alertname="OnPremMysqlReplicationMetricsMissing",instance="no-channel"}'
+            value: 1
+          - labels: '{alertname="OnPremMysqlReplicationStoppedWarning",instance="stopped"}'
+            value: 1
+          - labels: '{alertname="OnPremMysqlReplicationStoppedCritical",instance="stopped"}'
+            value: 1
+          - labels: '{alertname="OnPremMysqlReplicationLagWarning",instance="delayed"}'
+            value: 1
+          - labels: '{alertname="OnPremMysqlReplicationLagCritical",instance="delayed"}'
+            value: 1
