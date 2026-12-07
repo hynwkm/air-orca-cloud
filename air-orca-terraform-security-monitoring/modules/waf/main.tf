@@ -73,14 +73,7 @@ resource "aws_wafv2_web_acl" "booking" {
     priority = 2
 
     override_action {
-      dynamic "count" {
-        for_each = var.enforce_rules ? [] : [1]
-        content {}
-      }
-      dynamic "none" {
-        for_each = var.enforce_rules ? [1] : []
-        content {}
-      }
+      none {}
     }
 
     statement {
