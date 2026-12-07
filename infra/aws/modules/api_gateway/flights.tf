@@ -4,11 +4,21 @@ resource "aws_api_gateway_resource" "flights" {
   path_part   = "flights"
 }
 
+# trivy:ignore:AWS-0004
+# checkov:skip=CKV_AWS_59: 비로그인 사용자도 이용할 수 있는 공개 API
 resource "aws_api_gateway_method" "search_flights" {
   rest_api_id   = aws_api_gateway_rest_api.airline.id
   resource_id   = aws_api_gateway_resource.flights.id
   http_method   = "GET"
   authorization = "NONE"
+
+  request_validator_id = aws_api_gateway_request_validator.id
+
+  request_parameters = {
+    "method.request.querystring.origin_code"      = true
+    "method.request.querystring.destination_code" = true
+    "method.request.querystring.departure_date"   = true
+  }
 }
 
 resource "aws_api_gateway_integration" "search_flights" {
@@ -20,3 +30,4 @@ resource "aws_api_gateway_integration" "search_flights" {
   type                    = "AWS_PROXY"
   uri                     = var.search_flights_lambda_invoke_arn
 }
+

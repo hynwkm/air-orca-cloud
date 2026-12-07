@@ -167,10 +167,16 @@ resource "aws_iam_role_policy" "process_reservation" {
           "sqs:ReceiveMessage",
           "sqs:DeleteMessage",
           "sqs:GetQueueAttributes",
-          "sqs:ChangeMessageVisibility",
-          "rds-db:Connect"
+          "sqs:ChangeMessageVisibility"
         ]
         Resource = var.reservation_queue_arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "rds-db:connect"
+        ]
+        Resource = var.rds_proxy_db_user_arn
       }
     ]
   })
