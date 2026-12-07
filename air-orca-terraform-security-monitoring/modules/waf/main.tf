@@ -67,6 +67,36 @@ resource "aws_wafv2_web_acl" "booking" {
     }
   }
 
+  # Log4j 등 알려진 악성 입력 패턴을 탐지하는 AWS 관리형 규칙 그룹
+  rule {
+    name     = "known-bad-inputs"
+    priority = 2
+
+    override_action {
+      dynamic "count" {
+        for_each = var.enforce_rules ? [] : [1]
+        content {}
+      }
+      dynamic "none" {
+        for_each = var.enforce_rules ? [1] : []
+        content {}
+      }
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${var.name}-known-bad-inputs"
+      sampled_requests_enabled   = false
+    }
+  }
+
   # Web ACL 전체 지표를 기록한다. 개별 요청 샘플 수집은 꺼 둔다.
   visibility_config {
     cloudwatch_metrics_enabled = true
