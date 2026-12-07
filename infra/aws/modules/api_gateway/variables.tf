@@ -1,59 +1,58 @@
-variable "search_flights_handler_arn" {
-  description = "Search flights handler lambda function ARN"
+
+variable "environment" {
+  description = "Deployment environment"
   type        = string
 }
 
-variable "search_flights_worker_arn" {
-  description = "Search flights worker lambda function ARN"
+variable "aws_cognito_user_pool_user_arn" {
+  description = "AWS Cognito User Pool User ARN"
   type        = string
 }
 
-variable "get_seat_availability_handler_arn" {
-  description = "Get seat availability handler lambda function ARN"
+# Flight Search Lambda
+
+variable "search_flights_lambda_invoke_arn" {
+  description = "Invocation ARN of the flight search Lambda function"
   type        = string
 }
 
-variable "get_seat_availability_worker_arn" {
-  description = "Get seat availability worker lambda function ARN"
+variable "search_flights_lambda_function_name" {
+  description = "Name of the flight search Lambda function"
   type        = string
 }
 
-variable "create_reservation_handler_arn" {
-  description = "Create reservation handler lambda function ARN"
+# Seat Availability Lambda
+
+variable "get_seat_availability_lambda_invoke_arn" {
+  description = "Invocation ARN of the seat availability Lambda function"
   type        = string
 }
 
-variable "process_reservation_worker_arn" {
-  description = "Process reservation worker lambda function ARN"
+variable "get_seat_availability_lambda_function_name" {
+  description = "Name of the seat availability Lambda function"
   type        = string
 }
 
-variable "search_flights_handler_name" {
-  description = "Search flights handler lambda function name"
+# Reservation Lambda
+
+variable "create_reservation_lambda_invoke_arn" {
+  description = "Invocation ARN of the reservation creation Lambda function"
   type        = string
 }
 
-variable "search_flights_worker_name" {
-  description = "Search flights worker lambda function name"
+variable "create_reservation_lambda_function_name" {
+  description = "Name of the reservation creation Lambda function"
   type        = string
 }
 
-variable "get_seat_availability_handler_name" {
-  description = "Get seat availabilty handler lambda function name"
+# Payment Lambda
+
+variable "handle_payment_lambda_invoke_arn" {
+  description = "Invocation ARN of the payment handling Lambda function"
   type        = string
 }
 
-variable "get_seat_availability_worker_name" {
-  description = "Get seat availability worker lambda function name"
-  type        = string
-}
-
-variable "create_reservation_handler_name" {
-  description = "Create reservation handler lambda function name"
-  type        = string
-}
-
-variable "process_reservation_worker_name" {
-  description = "Process reservation worker lambda function name"
+variable "handle_payment_lambda_function_name" {
+  description = "Name of the payment handling Lambda function"
   type        = string
 }

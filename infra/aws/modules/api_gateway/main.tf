@@ -1,5 +1,8 @@
-resource "aws_api_gatewayv2_api" "airline_http_gateway" {
-  name          = "airline-http-gateway"
-  protocol_type = "HTTP"
+resource "aws_api_gateway_rest_api" "airline" {
+  name        = "airline-api"
+  description = "REST API for airline services"
 
+  endpoint_configuration {
+    types = ["REGIONAL"]
+  }
 }
