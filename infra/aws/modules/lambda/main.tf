@@ -19,10 +19,10 @@ resource "aws_lambda_function" "lambda" {
   filename         = each.value.deployment_package
   source_code_hash = filebase64sha256(each.value.deployment_package)
 
-  role                           = each.value.role_arn
-  handler                        = var.handler
+  role                           = local.lambda_role_arns[each.key]
+  handler                        = each.value.handler
   runtime                        = var.runtime
-  reserved_concurrent_executions = ach.value.reserved_concurrent_executions
+  reserved_concurrent_executions = each.value.reserved_concurrent_executions
 
   vpc_config {
     subnet_ids         = var.private_subnet_ids

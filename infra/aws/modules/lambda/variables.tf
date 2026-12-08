@@ -3,11 +3,6 @@ variable "runtime" {
   type        = string
 }
 
-variable "handler" {
-  description = "Handler file name of the Lambda function"
-  type        = string
-}
-
 variable "elasticache_cache_arn" {
   description = "ElastiCache ARN"
   type        = string
@@ -39,8 +34,8 @@ variable "lambda_security_group_ids" {
 variable "functions" {
   description = "Configuration for lambda functions"
   type = map(object({
+    handler                        = string
     deployment_package             = string
-    role_arn                       = string
     reserved_concurrent_executions = optional(number, -1)
   }))
 }
