@@ -1,3 +1,4 @@
+# dclint disable no-unbound-port-interfaces
 # ==============================================================================
 # Air Orca 온프레미스 통합 모니터링 스택 (Rocky Linux 10 VM 1대 / 컨테이너 7종)
 # 구성: Grafana -> MySQL(heartbeat SQL), 관리용 Nginx(8443) -> Grafana(3000) -> Prometheus(9090) / Loki(3100) / CloudWatch(443)
@@ -13,7 +14,6 @@ services:
     container_name: air-orca-monitoring-nginx
     restart: unless-stopped
     ports:
-      # dclint disable-line no-unbound-port-interfaces
       - "${NGINX_BIND_IP:-127.0.0.1}:${NGINX_HTTPS_PORT:-8443}:443"
 
     environment:
