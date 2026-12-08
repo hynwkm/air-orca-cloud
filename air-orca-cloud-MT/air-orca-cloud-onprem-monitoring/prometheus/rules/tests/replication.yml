@@ -8,33 +8,33 @@ tests:
     interval: 15s
     input_series:
       - series: 'up{job="onprem-mysql",instance="exporter-down"}'
-        values: '0x8'
+        values: "0x8"
       - series: 'up{job="onprem-mysql",instance="auth-failed"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'mysql_up{job="onprem-mysql",instance="auth-failed"}'
-        values: '0x8'
+        values: "0x8"
       - series: 'up{job="onprem-mysql",instance="no-channel"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'mysql_up{job="onprem-mysql",instance="no-channel"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'up{job="onprem-mysql",instance="stopped"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'mysql_up{job="onprem-mysql",instance="stopped"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'mysql_slave_status_slave_io_running{job="onprem-mysql",instance="stopped"}'
-        values: '0x8'
+        values: "0x8"
       - series: 'mysql_slave_status_slave_sql_running{job="onprem-mysql",instance="stopped"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'up{job="onprem-mysql",instance="delayed"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'mysql_up{job="onprem-mysql",instance="delayed"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'mysql_slave_status_replica_io_running{job="onprem-mysql",instance="delayed"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'mysql_slave_status_replica_sql_running{job="onprem-mysql",instance="delayed"}'
-        values: '1x8'
+        values: "1x8"
       - series: 'mysql_slave_status_seconds_behind_source{job="onprem-mysql",instance="delayed"}'
-        values: '70x8'
+        values: "70x8"
     promql_expr_test:
       - expr: 'count by (alertname, instance) (ALERTS{job="onprem-mysql",alertstate="firing"})'
         eval_time: 2m

@@ -29,7 +29,7 @@ scrape_configs:
   - job_name: onprem-mysql
     scrape_interval: 15s
     params:
-      'collect[]': [global_status, global_variables, slave_status]
+      "collect[]": [global_status, global_variables, slave_status]
     static_configs:
       - targets: ["mysqld-exporter:9104"]
         labels:
