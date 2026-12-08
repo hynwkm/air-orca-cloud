@@ -3,6 +3,7 @@
 
 # 프라이빗 WAS 서브넷에 연결되는 Lambda 함수 전용 보안 그룹.
 resource "aws_security_group" "lambda" {
+  #checkov:skip=CKV2_AWS_5: Lambda attachment managed by separate Terraform configuration
   name        = "${var.project_name}-lambda-sg"
   description = "Lambda functions in private application subnets"
   vpc_id      = aws_vpc.main.id
@@ -14,6 +15,7 @@ resource "aws_security_group" "lambda" {
 
 # Lambda의 데이터베이스 연결을 중계하는 RDS Proxy 전용 보안 그룹.
 resource "aws_security_group" "rds_proxy" {
+  #checkov:skip=CKV2_AWS_5: RDS Proxy attachment managed by separate Terraform configuration
   name        = "${var.project_name}-rds-proxy-sg"
   description = "RDS Proxy for Lambda database connections"
   vpc_id      = aws_vpc.main.id
@@ -25,6 +27,7 @@ resource "aws_security_group" "rds_proxy" {
 
 # Aurora MySQL Writer와 Reader에 적용할 데이터베이스 보안 그룹.
 resource "aws_security_group" "aurora" {
+  #checkov:skip=CKV2_AWS_5: Aurora attachment managed by separate Terraform configuration
   name        = "${var.project_name}-aurora-sg"
   description = "Aurora MySQL database cluster"
   vpc_id      = aws_vpc.main.id
