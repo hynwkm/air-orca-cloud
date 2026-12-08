@@ -1,0 +1,11 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+.env
+onprem-monitoring/.env
+onprem-monitoring/mysqld-exporter/.my.cnf
+onprem-monitoring/nginx/certs/*.crt
+onprem-monitoring/nginx/certs/*.key

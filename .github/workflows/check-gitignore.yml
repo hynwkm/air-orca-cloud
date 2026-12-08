@@ -1,0 +1,26 @@
+
+name: Enforce .gitignore
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check-ignored:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check tracked files matching .gitignore
+        run: |
+          IGNORED=$(git ls-files -ci --exclude-standard)
+
+          if [ -n "$IGNORED" ]; then
+            echo "Error: The following tracked files match .gitignore:"
+            echo "$IGNORED"
+            exit 1
+          else
+            echo "Success"
+          fi

@@ -1,0 +1,36 @@
+# ==============================================================================
+# [Prometheus 설정] 온프레미스 VM·DB 복제 지표 수집 및 임계값 알람 평가
+# - 15초 간격으로 Node Exporter와 MySQL Exporter를 스크랩한다.
+# ==============================================================================
+---
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# 설계 가이드 13쪽(VM 자원·DB 디스크·MySQL 복제 중단/지연·수집기 무응답) 알람 규칙 로드
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  # Prometheus 자체 상태 점검
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Rocky Linux 호스트 CPU·메모리·디스크·RAID I/O 수집
+  - job_name: onprem-vm
+    scrape_interval: 15s
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          host: rocky-onprem-vm
+
+  # 김지영 담당 사내 읽기 전용 MySQL(mysql-replica:3306) 복제 상태·지연 수집
+  - job_name: onprem-mysql
+    scrape_interval: 15s
+    params:
+      'collect[]': [global_status, global_variables, slave_status]
+    static_configs:
+      - targets: ["mysqld-exporter:9104"]
+        labels:
+          db: mysql-replica
