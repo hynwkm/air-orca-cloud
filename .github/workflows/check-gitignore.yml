@@ -1,4 +1,3 @@
-
 name: Enforce .gitignore
 
 on: [push, pull_request]
