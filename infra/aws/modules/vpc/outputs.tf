@@ -45,3 +45,59 @@ output "network_config" {
     vpn_connection_id           = var.enable_vpn ? aws_vpn_connection.onprem[0].id : null
   }
 }
+# Lambda 담당자가 사용할 프라이빗 서브넷 목록
+output "private_subnet_ids" {
+  value = [for k in sort(keys(aws_subnet.app)) : aws_subnet.app[k].id]
+}
+
+# Lambda 담당자가 사용할 보안 그룹 ID 목록
+output "lambda_security_group_ids" {
+  value = [aws_security_group.lambda.id]
+}
+# lambda 리소스에 연결할 보안 그룹 ID를 출력한다.
+output "lambda_security_group_id" {
+  value = aws_security_group.lambda.id
+}
+
+# rds-proxy 리소스에 연결할 보안 그룹 ID를 출력한다.
+output "rds_proxy_security_group_id" {
+  value = aws_security_group.rds_proxy.id
+}
+
+# aurora 리소스에 연결할 보안 그룹 ID를 출력한다.
+output "aurora_security_group_id" {
+  value = aws_security_group.aurora.id
+}
+
+# endpoint 리소스에 연결할 보안 그룹 ID를 출력한다.
+output "endpoint_security_group_id" {
+  value = aws_security_group.endpoint.id
+}
+
+# Lambda 및 DB 담당자가 공유할 보안 그룹 ID를 한 번에 출력한다.
+output "security_group_ids" {
+  value = {
+    lambda    = aws_security_group.lambda.id
+    rds_proxy = aws_security_group.rds_proxy.id
+    aurora    = aws_security_group.aurora.id
+    endpoint  = aws_security_group.endpoint.id
+  }
+}
+
+output "interface_endpoint_ids" {
+  description = "AWS API private interface endpoint IDs"
+  value       = { for k, v in aws_vpc_endpoint.interface : k => v.id }
+}
+
+output "vpn_connection_id" {
+  value = var.enable_vpn ? aws_vpn_connection.onprem[0].id : null
+}
+
+output "vpn_gateway_id" {
+  value = var.enable_vpn ? aws_vpn_gateway.main[0].id : null
+}
+
+# 터널 외부 IP만 출력한다. 사전 공유 키와 VPN 장비 설정은 일반 출력에 포함하지 않는다.
+output "vpn_tunnel_public_ips" {
+  value = var.enable_vpn ? [aws_vpn_connection.onprem[0].tunnel1_address, aws_vpn_connection.onprem[0].tunnel2_address] : []
+}
