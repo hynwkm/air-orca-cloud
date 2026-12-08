@@ -4,7 +4,7 @@
 # - 사내 도메인(*.air-orca.internal): 내부 Zone 파일로 직접 응답
 # - 외부 도메인: 사외 업스트림 DNS(8.8.8.8, 1.1.1.1)로 포워딩 및 캐싱
 # ==============================================================================
-
+name: onprem-dns
 services:
   coredns:
     # 버전 고정을 통해 예기치 않은 이미지 업데이트 장애 방지
@@ -15,6 +15,7 @@ services:
     ports:
       # VM의 DNS 전용 보조 IP(172.16.10.53)에만 53번 포트 바인딩
       # 일반 질의는 UDP 53, 대용량 응답(512바이트 초과 등)은 TCP 53 사용
+      # dclint disable-line no-unbound-port-interfaces
       - "${DNS_BIND_IP:-172.16.10.53}:53:53/udp"
       - "${DNS_BIND_IP:-172.16.10.53}:53:53/tcp"
     expose:
