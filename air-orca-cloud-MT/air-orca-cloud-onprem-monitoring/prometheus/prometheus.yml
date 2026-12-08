@@ -2,7 +2,7 @@
 # [Prometheus 설정] 온프레미스 VM·DB 복제 지표 수집 및 임계값 알람 평가
 # - 15초 간격으로 Node Exporter와 MySQL Exporter를 스크랩한다.
 # ==============================================================================
-
+---
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
