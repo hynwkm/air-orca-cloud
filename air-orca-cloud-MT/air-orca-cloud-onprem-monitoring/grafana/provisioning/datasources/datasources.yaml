@@ -3,7 +3,7 @@
 # - 컨테이너 기동 시 온프레미스 지표(Prometheus)·로그(Loki)와 AWS CloudWatch를 자동 등록한다.
 # - 서울 리전(API/Lambda/SQS/Aurora)과 버지니아 북부(CloudFront WAF)를 분리해 바로 조회한다.
 # ==============================================================================
-
+---
 apiVersion: 1
 
 datasources:
