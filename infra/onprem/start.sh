@@ -13,7 +13,14 @@ log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
 cleanup() { if [[ -n "$TEMP_FILE" ]]; then rm -f -- "$TEMP_FILE"; fi; }
 trap cleanup EXIT
-trap 'rc=$?; log "ERROR: 단계=$STAGE, 줄=$LINENO, 종료코드=$rc" >&2; exit "$rc"' ERR
+# 오류 발생 시 실행 단계, 줄 번호, 종료 코드 출력.
+on_error() {
+  local rc="$1"
+  local line="$2"
+  log "ERROR: 단계=$STAGE, 줄=$line, 종료코드=$rc" >&2
+  exit "$rc"
+}
+trap 'on_error "$?" "$LINENO"' ERR
 
 # --prepare: 최초 이미지 다운로드/빌드가 필요한 경우에만 사용.
 # 기본 실행은 로컬 이미지만 사용하므로 AWS/인터넷 단절에도 대응 가능.
@@ -127,6 +134,8 @@ if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then
   done
 fi
 # 실제 WAS 사용자로 Secret 마운트와 접근 가능 여부 확인.
+# 변수는 WAS 컨테이너 내부에서 해석한다.
+# shellcheck disable=SC2016
 dc was run --rm --no-deps --pull never --entrypoint sh was -ec '
   for f in web_reader_password staff_password_hash session_secret_key; do
     test -r "/run/secrets/$f" && test -s "/run/secrets/$f" || { echo "Secret access failed: $f" >&2; exit 1; }
@@ -145,6 +154,8 @@ start_tier() {
 # DB → 실제 TCP 인증 및 6개 테이블 조회 검증 (빈 테이블도 허용).
 start_tier db 300
 STAGE=db-readiness
+# 환경변수 및 Secret은 DB 컨테이너 내부에서 해석한다.
+# shellcheck disable=SC2016
 timeout 30s docker exec mysql-replica sh -ec '
   MYSQL_PWD="$(cat /run/secrets/web_reader_password)" mysql --protocol=TCP -h 127.0.0.1 -uweb_reader --connect-timeout=5 -D "$MYSQL_DATABASE" -N -e "SELECT 1 FROM flight LIMIT 1; SELECT 1 FROM flight_seat LIMIT 1; SELECT 1 FROM reservation LIMIT 1; SELECT 1 FROM reservation_item LIMIT 1; SELECT 1 FROM operation_log LIMIT 1; SELECT 1 FROM replication_heartbeat LIMIT 1;" >/dev/null'
 log 'DB SQL readiness OK'
