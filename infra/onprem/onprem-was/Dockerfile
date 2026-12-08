@@ -34,8 +34,8 @@ RUN groupadd --gid 10001 airorca && \
 # app.py, db.py를 컨테이너 내부 /app에 배치
 COPY app/ .
 
-# Non-root 사용자로 실행
-USER airorca
+# Non-root 사용자로 실행-> UID,GID로 지정
+USER 10001:10001
 
 # WAS 내부 서비스 포트 명시
 # WEB서버 접근 포트

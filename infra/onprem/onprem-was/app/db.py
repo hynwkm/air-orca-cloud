@@ -209,17 +209,15 @@ def check_db():
             # 데이터가 없는 상태도 정상으로 판단
 
             for table in (
-                "reservation",
-                "reservation_item",
-                "flight",
-                "replication_heartbeat"
+                "SELECT 1 FROM reservation LIMIT 1",
+                "SELECT 1 FROM reservation_item LIMIT 1",
+                "SELECT 1 FROM flight LIMIT 1",
+                "SELECT 1 FROM replication_heartbeat LIMIT 1"
             ):
 
-                # 사용자 입력이 아닌 고정된 테이블명
-                cursor.execute(
-                    f"SELECT 1 FROM {table} LIMIT 1"
-                )
-
+                # SQL Injection 위험이 없는 정적 쿼리이므로
+                # 파라미터 바인딩 없이 바로 실행
+                cursor.execute(query)
                 cursor.fetchall()
 
         return True
