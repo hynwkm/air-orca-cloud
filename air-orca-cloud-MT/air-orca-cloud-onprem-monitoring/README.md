@@ -4,26 +4,26 @@ Notion `[Final Project]`의 **인프라팀 모니터링 연결도** 및 **설계
 
 ## 구성 컨테이너 (7종)
 
-| 서비스 | 컨테이너명 | 역할 | 포트 |
-|---|---|---|---|
-| `nginx` | `air-orca-monitoring-nginx` | IT팀 허용 대역(`192.168.20.0/24`) 접근 제어 및 TLS 종단 | 호스트 `8443` → `443` |
-| `grafana` | `air-orca-grafana` | Prometheus·Loki·CloudWatch 통합 조회 및 사내 MySQL heartbeat 직접 조회 | 내부 `3000` |
-| `prometheus` | `air-orca-prometheus` | VM·DB 복제 지표 수집 및 임계값 알람 규칙 평가 | 내부 `9090` |
-| `loki` | `air-orca-loki` | 온프레미스 컨테이너 로그 저장 (TSDB v13, 7일 보관) | 내부 `3100` |
-| `node-exporter` | `air-orca-node-exporter` | Rocky Linux 호스트 CPU·메모리·디스크·RAID I/O 수집 | 내부 `9100` |
-| `mysqld-exporter` | `air-orca-mysqld-exporter` | 사내 읽기 전용 DB(`mysql-replica:3306`) 복제 상태·지연 수집 | 내부 `9104` |
-| `alloy` | `air-orca-alloy` | Docker 소켓을 통해 직원용 Nginx·WAS·MySQL 로그 수집 후 Loki 전송 | 내부 `12345` |
+| 서비스               | 컨테이너명                       | 역할                                                          | 포트                 |
+|-------------------|-----------------------------|-------------------------------------------------------------|--------------------|
+| `nginx`           | `air-orca-monitoring-nginx` | IT팀 허용 대역(`192.168.20.0/24`) 접근 제어 및 TLS 종단                 | 호스트 `8443` → `443` |
+| `grafana`         | `air-orca-grafana`          | Prometheus·Loki·CloudWatch 통합 조회 및 사내 MySQL heartbeat 직접 조회 | 내부 `3000`          |
+| `prometheus`      | `air-orca-prometheus`       | VM·DB 복제 지표 수집 및 임계값 알람 규칙 평가                               | 내부 `9090`          |
+| `loki`            | `air-orca-loki`             | 온프레미스 컨테이너 로그 저장 (TSDB v13, 7일 보관)                          | 내부 `3100`          |
+| `node-exporter`   | `air-orca-node-exporter`    | Rocky Linux 호스트 CPU·메모리·디스크·RAID I/O 수집                     | 내부 `9100`          |
+| `mysqld-exporter` | `air-orca-mysqld-exporter`  | 사내 읽기 전용 DB(`mysql-replica:3306`) 복제 상태·지연 수집               | 내부 `9104`          |
+| `alloy`           | `air-orca-alloy`            | Docker 소켓을 통해 직원용 Nginx·WAS·MySQL 로그 수집 후 Loki 전송           | 내부 `12345`         |
 
 ## DB 담당자와 맞출 값
 
-| 항목 | 이 구성에서 사용하는 값 |
-|---|---|
-| 같은 VM의 외부 Docker 네트워크 | DB Compose가 생성하는 `db-network` |
-| MySQL 접속 주소와 스키마 | `mysql-replica:3306` / `airline` |
-| 모니터링 전용 계정 | DB 예시의 `db_auditor`. 실제 생성한 이름과 비밀번호를 `.env`에 한 번 입력하면 Grafana와 Exporter가 공유합니다. |
-| Exporter 권한 | `REPLICATION CLIENT ON *.*`. 전역 상태·전역 변수·복제 상태를 수집합니다. |
-| Grafana SQL 권한 | 대시보드에는 `SELECT ON airline.replication_heartbeat`가 필요합니다. |
-| 관리자 화면 | IT팀 허용 대역에서 VM의 HTTPS 포트로 접속한 후 Grafana 계정으로 로그인합니다. |
+| 항목                    | 이 구성에서 사용하는 값                                                                    |
+|-----------------------|----------------------------------------------------------------------------------|
+| 같은 VM의 외부 Docker 네트워크 | DB Compose가 생성하는 `db-network`                                                    |
+| MySQL 접속 주소와 스키마      | `mysql-replica:3306` / `airline`                                                 |
+| 모니터링 전용 계정            | DB 예시의 `db_auditor`. 실제 생성한 이름과 비밀번호를 `.env`에 한 번 입력하면 Grafana와 Exporter가 공유합니다. |
+| Exporter 권한           | `REPLICATION CLIENT ON *.*`. 전역 상태·전역 변수·복제 상태를 수집합니다.                           |
+| Grafana SQL 권한        | 대시보드에는 `SELECT ON airline.replication_heartbeat`가 필요합니다.                         |
+| 관리자 화면                | IT팀 허용 대역에서 VM의 HTTPS 포트로 접속한 후 Grafana 계정으로 로그인합니다.                             |
 
 DB Compose를 먼저 기동하고 실제 복제본에 전용 계정이 존재하는지 확인하세요. DB 폴더의 `01-create-user.sh`는 빈 데이터 디렉터리를 초기화할 때 실행됩니다. 기존 VM은 DB 담당자가 실제 계정·권한을 확인해야 합니다. 신규 VM은 계정과 스키마를 초기화한 뒤 읽기 전용 상태와 AWS 원본 복제 채널을 확인하세요. DB 관리 세션에서 다음을 조회할 수 있습니다.
 
@@ -63,12 +63,12 @@ docker compose ps
 
 Grafana에서 **Dashboards → Air Orca → 온프레미스 DB 복제 상태**를 엽니다. 기본 URL 기준 경로는 `/d/orca-onprem-db`입니다.
 
-| 확인할 경로 | 정상 확인 방법 | 값이 없거나 비정상일 때 |
-|---|---|---|
-| Prometheus → Exporter | **Exporter 응답**이 정상. Explore에서 `up{job="onprem-mysql"}`이 `1` | Exporter 컨테이너 및 Prometheus 수집 대상을 확인합니다. |
-| Exporter → MySQL | **MySQL 접속**이 정상. `mysql_up{job="onprem-mysql"}`이 `1` | DB 상태, 네트워크와 전용 계정 정보를 확인합니다. |
-| AWS 원본 → 복제본 | I/O·SQL 스레드 모두 정상. 지연 그래프의 단위는 초 | DB 접속이 정상인데 지표가 없으면 복제 채널과 `REPLICATION CLIENT` 권한을 확인합니다. |
-| Grafana → MySQL | **Connections → Data sources → MySQL (On-Premises)**에서 연결을 테스트하고 대시보드의 heartbeat 표를 조회합니다. | SQL 오류는 계정·테이블 권한·스키마를 확인합니다. 쿼리는 성공하고 표가 비어 있으면 원본의 기록 및 복제 여부를 확인합니다. |
+| 확인할 경로                | 정상 확인 방법                                                                                   | 값이 없거나 비정상일 때                                                           |
+|-----------------------|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| Prometheus → Exporter | **Exporter 응답**이 정상. Explore에서 `up{job="onprem-mysql"}`이 `1`                               | Exporter 컨테이너 및 Prometheus 수집 대상을 확인합니다.                                |
+| Exporter → MySQL      | **MySQL 접속**이 정상. `mysql_up{job="onprem-mysql"}`이 `1`                                      | DB 상태, 네트워크와 전용 계정 정보를 확인합니다.                                           |
+| AWS 원본 → 복제본          | I/O·SQL 스레드 모두 정상. 지연 그래프의 단위는 초                                                           | DB 접속이 정상인데 지표가 없으면 복제 채널과 `REPLICATION CLIENT` 권한을 확인합니다.              |
+| Grafana → MySQL       | **Connections → Data sources → MySQL (On-Premises)**에서 연결을 테스트하고 대시보드의 heartbeat 표를 조회합니다. | SQL 오류는 계정·테이블 권한·스키마를 확인합니다. 쿼리는 성공하고 표가 비어 있으면 원본의 기록 및 복제 여부를 확인합니다. |
 
 heartbeat 표의 **마지막 갱신 후 경과 초**에는 원본의 기록 주기도 포함됩니다. MySQL이 보고하는 복제 지연은 별도 그래프에 표시합니다. 복제 스레드 비정상은 30초 지속 시 주의, 1분 지속 시 심각입니다. 복제 지연은 30초 초과 또는 60초 초과가 1분간 지속될 때 각각 주의 또는 심각입니다.
 
