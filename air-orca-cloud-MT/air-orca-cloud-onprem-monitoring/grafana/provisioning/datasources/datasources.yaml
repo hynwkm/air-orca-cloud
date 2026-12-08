@@ -1,0 +1,60 @@
+# ==============================================================================
+# [Grafana 데이터 소스 자동 프로비저닝]
+# - 컨테이너 기동 시 온프레미스 지표(Prometheus)·로그(Loki)와 AWS CloudWatch를 자동 등록한다.
+# - 서울 리전(API/Lambda/SQS/Aurora)과 버지니아 북부(CloudFront WAF)를 분리해 바로 조회한다.
+# ==============================================================================
+---
+apiVersion: 1
+
+datasources:
+  # 온프레미스 VM 자원 및 사내 MySQL 복제 지표 (기본 데이터 소스)
+  - name: Prometheus (On-Premises)
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090 # DevSkim: ignore DS137138
+    isDefault: true
+    editable: false
+
+  # Grafana Alloy가 수집한 사내 컨테이너(Nginx·WAS·MySQL) 로그
+  - name: Loki (On-Premises)
+    type: loki
+    access: proxy
+    url: http://loki:3100 # DevSkim: ignore DS137138
+    editable: false
+
+  # 직원 조회용 복제본의 heartbeat 테이블을 읽는 SQL 데이터 소스
+  - name: MySQL (On-Premises)
+    uid: orca-onprem-mysql
+    type: mysql
+    access: proxy
+    url: $MONITORING_DB_ADDRESS
+    user: $MONITORING_DB_USER
+    jsonData:
+      database: $MONITORING_DB_NAME
+      maxOpenConns: 3
+      maxIdleConns: 1
+      maxIdleConnsAuto: false
+    secureJsonData:
+      password: $MONITORING_DB_PASSWORD
+    editable: false
+
+  # 서울 리전 AWS 지표·알람 (API Gateway, Lambda, SQS FIFO/DLQ, Aurora, RDS Proxy)
+  - name: CloudWatch (Seoul)
+    type: cloudwatch
+    access: proxy
+    editable: true
+    jsonData:
+      authType: default
+      defaultRegion: ap-northeast-2
+      # .env의 AWS_GRAFANA_ROLE_ARN이 비어 있으면 기본 자격 증명을 그대로 사용한다.
+      assumeRoleArn: ${AWS_GRAFANA_ROLE_ARN}
+
+  # CloudFront용 AWS WAFv2 지표·상세 로그는 AWS 구조상 us-east-1에서 조회한다.
+  - name: CloudWatch (WAF us-east-1)
+    type: cloudwatch
+    access: proxy
+    editable: true
+    jsonData:
+      authType: default
+      defaultRegion: us-east-1
+      assumeRoleArn: ${AWS_GRAFANA_ROLE_ARN}

@@ -1,0 +1,211 @@
+# dclint disable no-unbound-port-interfaces
+# ==============================================================================
+# Air Orca 온프레미스 통합 모니터링 스택 (Rocky Linux 10 VM 1대 / 컨테이너 7종)
+# 구성: Grafana -> MySQL(heartbeat SQL), 관리용 Nginx(8443) -> Grafana(3000) -> Prometheus(9090) / Loki(3100) / CloudWatch(443)
+#       Prometheus -> Node Exporter(9100), MySQL Exporter(9104 -> mysql-replica:3306)
+#       Grafana Alloy -> Docker Socket 로그 수집 -> Loki(3100)
+# ==============================================================================
+---
+name: air-orca-cloud-onprem-monitoring
+services:
+  # 1. 관리용 Nginx: IT팀 허용 대역(192.168.20.0/24)만 통과시키고 TLS(8443 -> 443) 종단
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: air-orca-monitoring-nginx
+    restart: unless-stopped
+    ports:
+      - "${NGINX_BIND_IP:-127.0.0.1}:${NGINX_HTTPS_PORT:-8443}:443"
+
+    environment:
+      IT_TEAM_ALLOWED_CIDR: ${IT_TEAM_ALLOWED_CIDR:-192.168.20.0/24}
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro,Z
+      - ./nginx/certs:/etc/nginx/certs:ro,Z
+    depends_on:
+      grafana:
+        condition: service_healthy
+    networks:
+      - monitoring-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- --no-check-certificate https://127.0.0.1:443/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # 2. Grafana: AWS CloudWatch + 온프레미스 Prometheus + Loki 통합 대시보드
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: air-orca-grafana
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      TZ: Asia/Seoul
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD를 .env에 설정하세요}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-https://${MONITORING_HOST_IP:-192.168.10.10}:${NGINX_HTTPS_PORT:-8443}}
+      GF_SERVER_HTTP_ADDR: grafana-monitoring
+      MONITORING_DB_ADDRESS: ${MONITORING_DB_ADDRESS:-mysql-replica:3306}
+      MONITORING_DB_NAME: ${MONITORING_DB_NAME:-airline}
+      MONITORING_DB_USER: ${MONITORING_DB_USER:-db_auditor}
+      MONITORING_DB_PASSWORD: ${MONITORING_DB_PASSWORD:?MONITORING_DB_PASSWORD를 .env에 설정하세요}
+      AWS_REGION: ${AWS_REGION:-ap-northeast-2}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      AWS_GRAFANA_ROLE_ARN: ${AWS_GRAFANA_ROLE_ARN:-}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro,Z
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro,Z
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro,Z
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    networks:
+      monitoring-network:
+        aliases: 
+          - grafana-monitoring
+      db-network:
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://grafana-monitoring:3000/api/health | grep -q ok"] # DevSkim: ignore DS137138
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # 3. Prometheus: VM(Node Exporter) 및 DB 복제(MySQL Exporter) 시계열 지표 수집·저장
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: air-orca-prometheus
+    restart: unless-stopped
+    expose:
+      - "9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+      - ./prometheus/rules:/etc/prometheus/rules:ro,Z
+      - prometheus-data:/prometheus
+    depends_on:
+      - node-exporter
+      - mysqld-exporter
+    networks:
+      - monitoring-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/-/healthy | grep -q Healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # 4. Loki: 컨테이너 로그 저장 및 검색
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: air-orca-loki
+    restart: unless-stopped
+    expose:
+      - "3100"
+    command:
+      - "-config.file=/etc/loki/loki-config.yaml"
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro,Z
+      - loki-data:/loki
+    networks:
+      - monitoring-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ready | grep -q ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # 5. Node Exporter: Rocky Linux 호스트 CPU·메모리·디스크·RAID I/O 지표 제공
+  node-exporter:
+    image: prom/node-exporter:v1.9.0
+    container_name: air-orca-node-exporter
+    restart: unless-stopped
+    pid: host
+    expose:
+      - "9100"
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--path.rootfs=/rootfs"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    security_opt:
+      - label=disable
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    networks:
+      - monitoring-network
+
+  # 6. MySQL Exporter: 온프레미스 읽기 전용 복제 DB(mysql-replica:3306) 복제 상태·지연 수집
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.16.0
+    container_name: air-orca-mysqld-exporter
+    restart: unless-stopped
+    expose:
+      - "9104"
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: ${MONITORING_DB_PASSWORD:?MONITORING_DB_PASSWORD를 .env에 설정하세요}
+    command:
+      - "--mysqld.address=${MONITORING_DB_ADDRESS:-mysql-replica:3306}"
+      - "--mysqld.username=${MONITORING_DB_USER:-db_auditor}"
+      - "--web.listen-address=0.0.0.0:9104"
+      - "--collect.global_status"
+      - "--collect.global_variables"
+      - "--collect.slave_status"
+      - "--no-collect.info_schema.innodb_cmp"
+      - "--no-collect.info_schema.innodb_cmpmem"
+      - "--no-collect.info_schema.query_response_time"
+    networks:
+      - monitoring-network
+      - db-network
+
+  # 7. Grafana Alloy: Docker 소켓을 통해 직원용 Nginx·WAS·MySQL 컨테이너 로그 수집 후 Loki 전송
+  alloy:
+    image: grafana/alloy:v1.7.5
+    container_name: air-orca-alloy
+    restart: unless-stopped
+    expose:
+      - "12345"
+    command:
+      - "run"
+      - "--server.http.listen-addr=0.0.0.0:12345"
+      - "--storage.path=/var/lib/alloy/data"
+      - "/etc/alloy/config.alloy"
+    security_opt:
+      - label=disable
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro,Z
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      loki:
+        condition: service_healthy
+    networks:
+      - monitoring-network
+
+networks:
+  monitoring-network:
+    name: monitoring-network
+    driver: bridge
+  db-network:
+    name: ${DB_DOCKER_NETWORK:-db-network}
+    external: true
+
+volumes:
+  grafana-data:
+  prometheus-data:
+  loki-data:
+  alloy-data:
