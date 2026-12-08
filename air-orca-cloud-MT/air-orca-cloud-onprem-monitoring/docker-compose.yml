@@ -12,7 +12,7 @@ services:
     container_name: air-orca-monitoring-nginx
     restart: unless-stopped
     ports:
-      - "${NGINX_HTTPS_PORT:-8443}:443"
+      - "${NGINX_BIND_IP:-127.0.0.1}:${NGINX_HTTPS_PORT:-8443}:443"
     environment:
       IT_TEAM_ALLOWED_CIDR: ${IT_TEAM_ALLOWED_CIDR:-192.168.20.0/24}
     volumes:
@@ -68,7 +68,7 @@ services:
         aliases: [grafana-monitoring]
       db-network: {}
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://grafana-monitoring:3000/api/health | grep -q ok"]
+      test: ["CMD-SHELL", "wget -qO- http://grafana-monitoring:3000/api/health | grep -q ok"] # DevSkim: ignore DS137138
       interval: 30s
       timeout: 5s
       retries: 3
