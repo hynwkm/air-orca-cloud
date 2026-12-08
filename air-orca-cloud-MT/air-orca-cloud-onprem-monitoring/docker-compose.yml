@@ -4,7 +4,8 @@
 #       Prometheus -> Node Exporter(9100), MySQL Exporter(9104 -> mysql-replica:3306)
 #       Grafana Alloy -> Docker Socket 로그 수집 -> Loki(3100)
 # ==============================================================================
-
+---
+name: air-orca-cloud-onprem-monitoring
 services:
   # 1. 관리용 Nginx: IT팀 허용 대역(192.168.20.0/24)만 통과시키고 TLS(8443 -> 443) 종단
   nginx:
@@ -12,7 +13,9 @@ services:
     container_name: air-orca-monitoring-nginx
     restart: unless-stopped
     ports:
+      # dclint disable-line no-unbound-port-interfaces
       - "${NGINX_BIND_IP:-127.0.0.1}:${NGINX_HTTPS_PORT:-8443}:443"
+
     environment:
       IT_TEAM_ALLOWED_CIDR: ${IT_TEAM_ALLOWED_CIDR:-192.168.20.0/24}
     volumes:
@@ -65,7 +68,7 @@ services:
         condition: service_healthy
     networks:
       monitoring-network:
-        aliases: [grafana-monitoring]
+      aliases: [grafana-monitoring]
       db-network: {}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://grafana-monitoring:3000/api/health | grep -q ok"] # DevSkim: ignore DS137138
