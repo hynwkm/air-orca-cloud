@@ -1,3 +1,4 @@
+---
 groups:
   - name: air-orca-onprem-alerts
     rules:
