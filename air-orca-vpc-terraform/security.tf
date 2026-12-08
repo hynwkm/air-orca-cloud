@@ -47,6 +47,7 @@ resource "aws_security_group" "endpoint" {
 
 # Lambda에서 RDS Proxy의 MySQL 포트로만 연결을 허용한다. (송신)
 resource "aws_vpc_security_group_egress_rule" "lambda_to_rds_proxy" {
+  description                  = "Allow Lambda to access RDS Proxy"
   security_group_id            = aws_security_group.lambda.id
   referenced_security_group_id = aws_security_group.rds_proxy.id
   ip_protocol                  = "tcp"
@@ -56,6 +57,7 @@ resource "aws_vpc_security_group_egress_rule" "lambda_to_rds_proxy" {
 
 # Lambda에서 RDS Proxy의 MySQL 포트로만 연결을 허용한다. (수신)
 resource "aws_vpc_security_group_ingress_rule" "lambda_to_rds_proxy" {
+  description                  = "Allow MySQL traffic from Lambda"
   security_group_id            = aws_security_group.rds_proxy.id
   referenced_security_group_id = aws_security_group.lambda.id
   ip_protocol                  = "tcp"
@@ -65,6 +67,7 @@ resource "aws_vpc_security_group_ingress_rule" "lambda_to_rds_proxy" {
 
 # RDS Proxy에서 Aurora MySQL로 연결을 허용한다. (송신)
 resource "aws_vpc_security_group_egress_rule" "rds_proxy_to_aurora" {
+  description                  = "Allow RDS Proxy to access Aurora"
   security_group_id            = aws_security_group.rds_proxy.id
   referenced_security_group_id = aws_security_group.aurora.id
   ip_protocol                  = "tcp"
@@ -74,6 +77,7 @@ resource "aws_vpc_security_group_egress_rule" "rds_proxy_to_aurora" {
 
 # RDS Proxy에서 Aurora MySQL로 연결을 허용한다. (수신)
 resource "aws_vpc_security_group_ingress_rule" "rds_proxy_to_aurora" {
+  description                  = "Allow MySQL traffic from RDS Proxy"
   security_group_id            = aws_security_group.aurora.id
   referenced_security_group_id = aws_security_group.rds_proxy.id
   ip_protocol                  = "tcp"
@@ -83,6 +87,7 @@ resource "aws_vpc_security_group_ingress_rule" "rds_proxy_to_aurora" {
 
 # Lambda가 인터페이스 VPC Endpoint를 통해 AWS API를 HTTPS로 호출할 수 있게 한다. (송신)
 resource "aws_vpc_security_group_egress_rule" "lambda_to_endpoint" {
+  description                  = "Allow Lambda to access VPC Endpoint"
   security_group_id            = aws_security_group.lambda.id
   referenced_security_group_id = aws_security_group.endpoint.id
   ip_protocol                  = "tcp"
@@ -92,6 +97,7 @@ resource "aws_vpc_security_group_egress_rule" "lambda_to_endpoint" {
 
 # Lambda가 인터페이스 VPC Endpoint를 통해 AWS API를 HTTPS로 호출할 수 있게 한다. (수신)
 resource "aws_vpc_security_group_ingress_rule" "lambda_to_endpoint" {
+  description                  = "Allow HTTPS traffic from Lambda"
   security_group_id            = aws_security_group.endpoint.id
   referenced_security_group_id = aws_security_group.lambda.id
   ip_protocol                  = "tcp"
