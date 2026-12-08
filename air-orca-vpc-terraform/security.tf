@@ -104,3 +104,15 @@ resource "aws_vpc_security_group_ingress_rule" "lambda_to_endpoint" {
   from_port                    = 443
   to_port                      = 443
 }
+
+# 기본 보안 그룹의 모든 통신 차단
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+
+  ingress = []
+  egress  = []
+
+  tags = {
+    Name = "${var.project_name}-default-sg"
+  }
+}
