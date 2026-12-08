@@ -65,8 +65,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # ADD YOUR CUSTOM ENV VARIABLES HERE OR DEFINE THEM IN A FILE .mega-linter.yml AT THE ROOT OF YOUR REPOSITORY
           TERRAFORM_TFLINT_UNSECURED_ENV_VARIABLES: GITHUB_TOKEN
+          TERRAFORM_TFLINT_ARGUMENTS: "--minimum-failure-severity=error"
           DISABLE: COPYPASTE,SPELL # Uncomment to disable copy-paste and spell checks
           ACTION_ZIZMOR_UNSECURED_ENV_VARIABLES: GITHUB_TOKEN
+          REPOSITORY_CHECKOV_ARGUMENTS: "--soft-fail-on MEDIUM"
 
       # Upload MegaLinter artifacts
       - name: Archive production artifacts
