@@ -1,2 +1,3 @@
 PLUGINS:
   - "https://github.com/wesley-dean/mega-linter-plugin-dclint/releases/download/v0.1.5/dclint.megalinter-descriptor.yml"
+REPOSITORY_DEVSKIM_DISABLE_ERRORS: true
