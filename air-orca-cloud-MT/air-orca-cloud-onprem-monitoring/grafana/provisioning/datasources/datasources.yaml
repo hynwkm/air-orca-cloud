@@ -11,7 +11,7 @@ datasources:
   - name: Prometheus (On-Premises)
     type: prometheus
     access: proxy
-    url: http://prometheus:9090
+    url: http://prometheus:9090 # DevSkim: ignore DS137138
     isDefault: true
     editable: false
 
@@ -19,7 +19,7 @@ datasources:
   - name: Loki (On-Premises)
     type: loki
     access: proxy
-    url: http://loki:3100
+    url: http://loki:3100 # DevSkim: ignore DS137138
     editable: false
 
   # 직원 조회용 복제본의 heartbeat 테이블을 읽는 SQL 데이터 소스
