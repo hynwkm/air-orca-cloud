@@ -94,3 +94,77 @@ make_secret() {
     TEMP_FILE=$(mktemp "$SECRET_DIR/.secret.XXXXXX")
     docker run --rm -i --pull never --network none --entrypoint python "$WAS_IMAGE" -c "$code" "$@" > "$TEMP_FILE"
     [[ -s "$TEMP_FILE" ]] || fail "Secret 생성 실패: $path"
+    chown root:10001 "$TEMP_FILE"
+    chmod 640 "$TEMP_FILE"
+    mv -- "$TEMP_FILE" "$path"
+    TEMP_FILE=''
+  fi
+  chown root:10001 "$path"
+  chmod 640 "$path"
+}
+HASH="$SECRET_DIR/staff_password_hash.txt"
+if [[ ! -e "$HASH" ]]; then
+  [[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
+  read -rs -p '직원 계정 비밀번호 입력: ' STAFF_PASSWORD; echo
+  [[ -n "$STAFF_PASSWORD" ]] || fail '빈 비밀번호는 허용되지 않습니다.'
+  make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<< "$STAFF_PASSWORD"
+  unset STAFF_PASSWORD
+else
+  make_secret "$HASH" ''
+fi
+make_secret "$SECRET_DIR/session_secret_key.txt" 'import secrets; print(secrets.token_hex(32))'
+# 공유 DB Secret은 MySQL 소유권을 유지하고 WAS 사용자 읽기 ACL만 추가.
+setfacl -m u:10001:r "$ROOT/db/secrets/web_reader_password.txt"
+# SELinux 활성 환경: 공유 가능한 container_file_t 라벨 적용.
+if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then
+  command -v semanage >/dev/null || fail 'policycoreutils-python-utils 설치 필요'
+  command -v restorecon >/dev/null || fail 'restorecon 명령 필요'
+  for dir in "$ROOT/db/secrets" "$SECRET_DIR"; do
+    # 현재 프로젝트 경로(/project/onprem)를 전제로 한 fcontext 규칙.
+    rule="$dir(/.*)?"
+    semanage fcontext -a -t container_file_t "$rule" 2>/dev/null || semanage fcontext -m -t container_file_t "$rule"
+    restorecon -R "$dir"
+  done
+fi
+# 실제 WAS 사용자로 Secret 마운트와 접근 가능 여부 확인.
+dc was run --rm --no-deps --pull never --entrypoint sh was -ec '
+  for f in web_reader_password staff_password_hash session_secret_key; do
+    test -r "/run/secrets/$f" && test -s "/run/secrets/$f" || { echo "Secret access failed: $f" >&2; exit 1; }
+  done'
+
+# 서비스 기동 실패 시 현재 단계 로그를 남기고 이후 단계 중단.
+start_tier() {
+  local tier=$1 seconds=$2
+  STAGE=$tier
+  log "Starting $tier ..."
+  if ! dc "$tier" up -d --no-build --pull never --wait --wait-timeout "$seconds"; then
+    dc "$tier" ps -a || true
+    fail "$tier 실행 실패: cd $ROOT/$tier; docker compose logs --tail 100"
+  fi
+}
+# DB → 실제 TCP 인증 및 6개 테이블 조회 검증 (빈 테이블도 허용).
+start_tier db 300
+STAGE=db-readiness
+timeout 30s docker exec mysql-replica sh -ec '
+  MYSQL_PWD="$(cat /run/secrets/web_reader_password)" mysql --protocol=TCP -h 127.0.0.1 -uweb_reader --connect-timeout=5 -D "$MYSQL_DATABASE" -N -e "SELECT 1 FROM flight LIMIT 1; SELECT 1 FROM flight_seat LIMIT 1; SELECT 1 FROM reservation LIMIT 1; SELECT 1 FROM reservation_item LIMIT 1; SELECT 1 FROM operation_log LIMIT 1; SELECT 1 FROM replication_heartbeat LIMIT 1;" >/dev/null'
+log 'DB SQL readiness OK'
+
+# WAS → 실제 로컬 DB에 접속하는 /health API가 정상이어야 WEB 실행.
+start_tier was 180
+STAGE=was-readiness
+timeout 20s docker exec airorca-was python -c 'import json,urllib.request; r=json.load(urllib.request.urlopen("http://127.0.0.1:8000/health",timeout=10)); assert r.get("status")=="ok" and r.get("database")=="ok"'
+log 'WAS /health OK'
+
+# WEB → 실제 HTTP 및 Reverse Proxy 경로 확인.
+# /api/session은 미인증 호출 시 WAS가 401 JSON을 반환해야 정상.
+start_tier web 120
+STAGE=web-readiness
+curl --noproxy '*' -fsS --max-time 10 "${WEB_URL%/}/" >/dev/null
+status=$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' "${WEB_URL%/}/api/session")
+[[ "$status" == 401 ]] || fail "WEB → WAS /api/session HTTP $status (기대: 401)"
+log 'WEB HTTP / Reverse Proxy OK'
+
+STAGE=summary
+for tier in db was web; do dc "$tier" ps; done
+log "All services ready: $WEB_URL"
+# 복제 상태 및 데이터 최신성은 별도 검증 대상이며 기동 조건이 아니다.
