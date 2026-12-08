@@ -68,8 +68,9 @@ services:
         condition: service_healthy
     networks:
       monitoring-network:
-      aliases: [grafana-monitoring]
-      db-network: {}
+        aliases: 
+          - grafana-monitoring
+      db-network:
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://grafana-monitoring:3000/api/health | grep -q ok"] # DevSkim: ignore DS137138
       interval: 30s
