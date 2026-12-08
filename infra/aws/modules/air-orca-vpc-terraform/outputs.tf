@@ -21,21 +21,21 @@ output "private_db_subnet_ids" {
 # VPN 및 추가 라우팅 설정 시 참조할 라우팅 테이블 ID.
 output "route_table_ids" {
   value = {
-    app    = { for k, v in aws_route_table.app : k => v.id }
-    db     = { for k, v in aws_route_table.db : k => v.id }
+    app = { for k, v in aws_route_table.app : k => v.id }
+    db  = { for k, v in aws_route_table.db : k => v.id }
   }
 }
 
 # 다른 Terraform 프로젝트로 전달하기 위한 통합 네트워크 정보.
 output "network_config" {
   value = {
-    vpc_id                 = aws_vpc.main.id
-    vpc_cidr               = aws_vpc.main.cidr_block
-    availability_zones     = [for k in sort(keys(var.subnet_layout)) : var.subnet_layout[k].az]
-    private_app_subnet_ids = [for k in sort(keys(aws_subnet.app)) : aws_subnet.app[k].id]
-    private_db_subnet_ids  = [for k in sort(keys(aws_subnet.db)) : aws_subnet.db[k].id]
-    app_route_table_ids    = { for k, v in aws_route_table.app : k => v.id }
-    db_route_table_ids     = { for k, v in aws_route_table.db : k => v.id }
+    vpc_id                      = aws_vpc.main.id
+    vpc_cidr                    = aws_vpc.main.cidr_block
+    availability_zones          = [for k in sort(keys(var.subnet_layout)) : var.subnet_layout[k].az]
+    private_app_subnet_ids      = [for k in sort(keys(aws_subnet.app)) : aws_subnet.app[k].id]
+    private_db_subnet_ids       = [for k in sort(keys(aws_subnet.db)) : aws_subnet.db[k].id]
+    app_route_table_ids         = { for k, v in aws_route_table.app : k => v.id }
+    db_route_table_ids          = { for k, v in aws_route_table.db : k => v.id }
     lambda_security_group_id    = aws_security_group.lambda.id
     rds_proxy_security_group_id = aws_security_group.rds_proxy.id
     aurora_security_group_id    = aws_security_group.aurora.id
