@@ -1,3 +1,4 @@
+# dclint disable no-unbound-port-interfaces
 # ==============================================================================
 # Air Orca 온프레미스 사내/외부망 DNS (Rocky Linux 10 VM / CoreDNS)
 # - VM 실제 주소: 172.16.10.100 / DNS 서비스 주소(보조 IP): 172.16.10.53
@@ -15,7 +16,6 @@ services:
     ports:
       # VM의 DNS 전용 보조 IP(172.16.10.53)에만 53번 포트 바인딩
       # 일반 질의는 UDP 53, 대용량 응답(512바이트 초과 등)은 TCP 53 사용
-      # dclint disable-line no-unbound-port-interfaces
       - "${DNS_BIND_IP:-172.16.10.53}:53:53/udp"
       - "${DNS_BIND_IP:-172.16.10.53}:53:53/tcp"
     expose:
