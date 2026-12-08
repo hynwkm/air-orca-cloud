@@ -208,7 +208,7 @@ def check_db():
             # 실제 업무 테이블 접근 가능 여부 확인
             # 데이터가 없는 상태도 정상으로 판단
 
-            for table in (
+            for query in (
                 "SELECT 1 FROM reservation LIMIT 1",
                 "SELECT 1 FROM reservation_item LIMIT 1",
                 "SELECT 1 FROM flight LIMIT 1",
