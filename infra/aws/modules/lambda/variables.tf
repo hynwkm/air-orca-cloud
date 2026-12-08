@@ -26,12 +26,6 @@ variable "reservation_queue_arn" {
   type        = string
 }
 
-variable "reserved_concurrent_executions" {
-  description = "Reserved concurrent executions for lambda function"
-  type        = number
-  default     = 5
-}
-
 variable "private_subnet_ids" {
   description = "Private subnet IDs for Lambda network access"
   type        = list(string)
@@ -40,4 +34,13 @@ variable "private_subnet_ids" {
 variable "lambda_security_group_ids" {
   description = "Security group IDs assigned to Lambda"
   type        = list(string)
+}
+
+variable "functions" {
+  description = "Configuration for lambda functions"
+  type = map(object({
+    deployment_package             = string
+    role_arn                       = string
+    reserved_concurrent_executions = optional(number, -1)
+  }))
 }

@@ -4,29 +4,26 @@
 
 # attach logging policy
 
-# package the lambda function code
-
-data "archive_file" "search_flights_package" {
-  type        = "zip"
-  source_file = "index.js"
-  output_path = "index.zip"
-}
-
 # lambda function
 
 #trivy:ignore:AWS-0066
-resource "aws_lambda_function" "search_flights_lambda" {
+resource "aws_lambda_function" "lambda" {
   #checkov:skip=CKV_AWS_50: Lambda X-Ray 추적은 초기 구현 범위에서 제외
   #checkov:skip=CKV_AWS_116: API Gateway 동기 호출 Lambda로 DLQ 적용 대상이 아님
   #checkov:skip=CKV_AWS_272: Lambda 코드 서명은 추후 CI/CD 보안 강화 시 도입 예정
 
-  filename                       = "index.zip"
-  function_name                  = "search_flights_func"
-  role                           = aws_iam_role.search_flights_lambda_role.arn
+  for_each = var.functions
+
+  function_name = "airline-${replace(each.key, "_", "-")}"
+
+  filename         = each.value.deployment_package
+  source_code_hash = filebase64sha256(each.value.deployment_package)
+
+  role                           = each.value.role_arn
   handler                        = var.handler
   runtime                        = var.runtime
-  source_code_hash               = data.archive_file.search_flights_package.output_base64sha256
-  reserved_concurrent_executions = var.reserved_concurrent_executions
+  reserved_concurrent_executions = ach.value.reserved_concurrent_executions
+
   vpc_config {
     subnet_ids         = var.private_subnet_ids
     security_group_ids = var.lambda_security_group_ids
