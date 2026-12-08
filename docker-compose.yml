@@ -1,0 +1,40 @@
+# ==============================================================================
+# Air Orca 온프레미스 사내/외부망 DNS (Rocky Linux 10 VM / CoreDNS)
+# - VM 실제 주소: 172.16.10.100 / DNS 서비스 주소(보조 IP): 172.16.10.53
+# - 사내 도메인(*.air-orca.internal): 내부 Zone 파일로 직접 응답
+# - 외부 도메인: 사외 업스트림 DNS(8.8.8.8, 1.1.1.1)로 포워딩 및 캐싱
+# ==============================================================================
+
+services:
+  coredns:
+    # 버전 고정을 통해 예기치 않은 이미지 업데이트 장애 방지
+    image: coredns/coredns:1.12.0
+    container_name: air-orca-dns
+    # VM 재부팅 또는 비정상 종료 시 자동 재시작 (수동 stop 제외)
+    restart: unless-stopped
+    ports:
+      # VM의 DNS 전용 보조 IP(172.16.10.53)에만 53번 포트 바인딩
+      # 일반 질의는 UDP 53, 대용량 응답(512바이트 초과 등)은 TCP 53 사용
+      - "${DNS_BIND_IP:-172.16.10.53}:53:53/udp"
+      - "${DNS_BIND_IP:-172.16.10.53}:53:53/tcp"
+    expose:
+      # 호스트 외부에는 열지 않고 Docker 내부 네트워크(모니터링 등)에만 공개
+      - "8080" # CoreDNS 헬스체크 (/health)
+      - "8181" # CoreDNS 준비 상태 체크 (/ready)
+      - "9153" # Prometheus 메트릭 수집용 (air-orca-prometheus 연동)
+    command:
+      # 컨테이너 시작 시 참조할 CoreDNS 설정 파일 경로 지정
+      - "-conf"
+      - "/etc/coredns/Corefile"
+    volumes:
+      # 호스트 ./coredns 폴더를 읽기 전용(:ro)으로 마운트
+      # :Z는 Rocky Linux SELinux 환경에서 컨테이너 파일 접근 권한 오류 방지용
+      - ./coredns:/etc/coredns:ro,Z
+    networks:
+      - dns-network
+
+networks:
+  # DNS 컨테이너 전용 Docker 브릿지 네트워크
+  dns-network:
+    name: dns-network
+    driver: bridge
