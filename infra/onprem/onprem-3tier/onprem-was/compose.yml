@@ -2,8 +2,9 @@
 
 services:
   was:
-    # WAS 이미지
+    # WAS 이미지 및 빌드 경로 (--prepare 시 자동 빌드)
     image: airorca-was:1.0
+    build: .
 
     # 컨테이너 이름
     container_name: airorca-was
@@ -12,9 +13,9 @@ services:
     restart: always
 
     # 환경변수
-    #DB 접속정보, 직원 인증, 세션 및 heartbeat
+    # DB 접속정보, 직원 인증, 세션 및 heartbeat (.env.example -> .env)
     env_file: 
-      - ./env
+      - ./.env
 
     # Docker 네트워크
     networks:
