@@ -3,6 +3,11 @@
 set -Eeuo pipefail
 umask 077
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# 실제 저장소 구조: infra/onprem/onprem-3tier/onprem-{db,was,web}
+# ROOT는 start.sh 위치이므로 Git clone 경로나 VM 배치 경로에 무관하다.
+DB_DIR="$ROOT/onprem-db"
+WAS_DIR="$ROOT/onprem-was"
+WEB_DIR="$ROOT/onprem-web"
 RAID=/srv/mysql-data
 WAS_IMAGE=airorca-was:1.0
 WEB_URL="${WEB_URL:-http://172.16.10.100}"
@@ -49,15 +54,30 @@ compose_help=$(docker compose up --help)
 [[ "$compose_help" == *--wait-timeout* ]] || fail 'Compose --wait-timeout 지원 버전 필요'
 
 # 각 Compose의 .env와 상대 경로를 해당 디렉터리 기준으로 해석.
-dc() { local tier=$1; shift; (cd "$ROOT/$tier" && docker compose -f compose.yml "$@"); }
+# 논리적 서비스 이름(db/was/web)을 실제 디렉터리로 매핑한다.
+tier_dir() {
+  case "$1" in
+    db) printf '%s\n' "$DB_DIR" ;;
+    was) printf '%s\n' "$WAS_DIR" ;;
+    web) printf '%s\n' "$WEB_DIR" ;;
+    *) fail "알 수 없는 서비스: $1" ;;
+  esac
+}
+dc() {
+  local dir
+  dir=$(tier_dir "$1")
+  shift
+  (cd "$dir" && docker compose -f compose.yml "$@")
+}
 for tier in db was web; do
-  [[ -f "$ROOT/$tier/compose.yml" ]] || fail "$tier/compose.yml 누락"
+  dir=$(tier_dir "$tier")
+  [[ -f "$dir/compose.yml" ]] || fail "$dir/compose.yml 누락"
   dc "$tier" config --quiet
 done
 
 # DB Secrets는 기존 파일만 사용하며 값을 변경하거나 출력하지 않음.
-for name in mysql_root db_auditor db_moniter web_reader; do
-  [[ -s "$ROOT/db/secrets/${name}_password.txt" ]] || fail "DB Secret 누락: ${name}_password.txt"
+for name in mysql_root db_auditor db_monitor web_reader; do
+  [[ -s "$DB_DIR/secrets/${name}_password.txt" ]] || fail "DB Secret 누락: ${name}_password.txt"
 done
 
 STAGE=networks
@@ -88,7 +108,7 @@ docker image inspect "$WAS_IMAGE" >/dev/null || fail "$WAS_IMAGE 누락"
 
 STAGE=secrets
 # WAS는 UID/GID 10001 사용. 기존 해시/세션 키를 유지한다.
-SECRET_DIR="$ROOT/was/secrets"
+SECRET_DIR="$WAS_DIR/secrets"
 install -d -m 700 "$SECRET_DIR"
 # 신규 직원 비밀번호는 터미널에서 입력 (시연 계정이면 기존 지정값 입력).
 # 평문을 스크립트나 Docker 명령 인수에 저장하지 않는다.
@@ -121,13 +141,13 @@ else
 fi
 make_secret "$SECRET_DIR/session_secret_key.txt" 'import secrets; print(secrets.token_hex(32))'
 # 공유 DB Secret은 MySQL 소유권을 유지하고 WAS 사용자 읽기 ACL만 추가.
-setfacl -m u:10001:r "$ROOT/db/secrets/web_reader_password.txt"
+setfacl -m u:10001:r "$DB_DIR/secrets/web_reader_password.txt"
 # SELinux 활성 환경: 공유 가능한 container_file_t 라벨 적용.
 if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then
   command -v semanage >/dev/null || fail 'policycoreutils-python-utils 설치 필요'
   command -v restorecon >/dev/null || fail 'restorecon 명령 필요'
-  for dir in "$ROOT/db/secrets" "$SECRET_DIR"; do
-    # 현재 프로젝트 경로(/project/onprem)를 전제로 한 fcontext 규칙.
+  for dir in "$DB_DIR/secrets" "$SECRET_DIR"; do
+    # 실제 Secret 디렉터리의 절대 경로를 기준으로 fcontext 규칙 설정.
     rule="$dir(/.*)?"
     semanage fcontext -a -t container_file_t "$rule" 2>/dev/null || semanage fcontext -m -t container_file_t "$rule"
     restorecon -R "$dir"
@@ -148,7 +168,7 @@ start_tier() {
   log "Starting $tier ..."
   if ! dc "$tier" up -d --no-build --pull never --wait --wait-timeout "$seconds"; then
     dc "$tier" ps -a || true
-    fail "$tier 실행 실패: cd $ROOT/$tier; docker compose logs --tail 100"
+    fail "$tier 실행 실패: cd $(tier_dir "$tier"); docker compose logs --tail 100"
   fi
 }
 # DB → 실제 TCP 인증 및 6개 테이블 조회 검증 (빈 테이블도 허용).

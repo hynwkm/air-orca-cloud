@@ -3,7 +3,7 @@
 services:
   was:
     # WAS 이미지
-    image: airorca-was:1.0.0
+    image: airorca-was:1.0
 
     # 컨테이너 이름
     container_name: airorca-was
@@ -29,7 +29,7 @@ services:
 
     # 내부 서비스 포트, docker 네트워크 내부에서 사용
     expose:
-      - "{APP_PORT:-8000}"
+      - "${APP_PORT:-8000}"
     
     # WAS 리소스 사용량 제한
     # 동일 VM에서 동작하는 DB, WEB, DNS 자원 보호
@@ -82,7 +82,7 @@ networks:
 secrets:
   # 기존 DB 조회 전용 계정 비밀번호 재사용
   web_reader_password:
-    file: ../db/secrets/web_reader_password.txt
+    file: ../onprem-db/secrets/web_reader_password.txt
 
   # 직원 로그인 비밀번호 해시
   # 최초 실행 시 생성, 이후 기존 파일 재사용
