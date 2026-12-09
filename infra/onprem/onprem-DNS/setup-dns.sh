@@ -6,6 +6,13 @@
 # ==============================================================================
 set -euo pipefail
 
+# '. setup-dns.sh'(source)로 실행하면 exit 시 SSH 세션이 끊기므로 차단
+if [ "${BASH_SOURCE[0]}" != "${0}" ]; then
+  echo "[오류] '. setup-dns.sh' 대신 'sudo bash setup-dns.sh'로 실행하세요."
+  set +euo pipefail
+  return 1
+fi
+
 # 스크립트가 있는 DNS 디렉토리로 이동
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"

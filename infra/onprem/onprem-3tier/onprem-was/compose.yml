@@ -1,8 +1,9 @@
-# WAS Docker Compose 
+# WAS Docker Compose
+name: air-orca-onprem-was
 
 services:
   was:
-    # WAS 이미지
+    # WAS 이미지 (start.sh에서 onprem-was/Dockerfile로 자동 빌드)
     image: airorca-was:1.0
 
     # 컨테이너 이름
@@ -12,9 +13,9 @@ services:
     restart: always
 
     # 환경변수
-    #DB 접속정보, 직원 인증, 세션 및 heartbeat
+    # DB 접속정보, 직원 인증, 세션 및 heartbeat (.env.example -> .env)
     env_file: 
-      - ./env
+      - ./.env
 
     # Docker 네트워크
     networks:

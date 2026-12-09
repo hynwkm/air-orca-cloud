@@ -84,6 +84,23 @@ set_env_val() {
   chmod 600 "$ENV_FILE"
 }
 
+# 3-Tier DB Secret(../onprem-3tier/onprem-db/secrets/db_auditor_password.txt)에서 비밀번호 자동 동기화
+sync_db_auditor_password() {
+  local secret_file="$SCRIPT_DIR/../onprem-3tier/onprem-db/secrets/db_auditor_password.txt"
+  if [[ -s "$secret_file" ]]; then
+    local secret_pw
+    secret_pw="$(tr -d '\r\n' < "$secret_file")"
+    if [[ -n "$secret_pw" ]]; then
+      local current_pw
+      current_pw="$(get_env_val MONITORING_DB_PASSWORD "")"
+      if [[ "$current_pw" != "$secret_pw" ]]; then
+        set_env_val "MONITORING_DB_PASSWORD" "'${secret_pw}'"
+        success "3-Tier DB Secret에서 MONITORING_DB_PASSWORD를 자동으로 동기화했습니다."
+      fi
+    fi
+  fi
+}
+
 # 1. 초기 환경 설정 (.env 생성 및 필수 변수 점검)
 cmd_init() {
   info "환경 설정 파일(.env)을 점검합니다..."
@@ -101,8 +118,10 @@ cmd_init() {
     info "기존 .env 파일을 사용합니다."
   fi
 
+  sync_db_auditor_password
+
   local host_ip bind_ip admin_pw db_user db_pw db_addr db_name
-  host_ip="$(get_env_val MONITORING_HOST_IP "192.168.10.10")"
+  host_ip="$(get_env_val MONITORING_HOST_IP "172.16.10.100")"
   bind_ip="$(get_env_val NGINX_BIND_IP "0.0.0.0")"
   admin_pw="$(get_env_val GRAFANA_ADMIN_PASSWORD "")"
   db_addr="$(get_env_val MONITORING_DB_ADDRESS "mysql-replica:3306")"
@@ -184,14 +203,17 @@ preflight_check() {
     exit 1
   fi
 
+  sync_db_auditor_password
+
   local admin_pw db_pw db_net
   admin_pw="$(get_env_val GRAFANA_ADMIN_PASSWORD "")"
   db_pw="$(get_env_val MONITORING_DB_PASSWORD "")"
   db_net="$(get_env_val DB_DOCKER_NETWORK "db-network")"
 
   if [[ -z "$admin_pw" || "$admin_pw" == "change-me-strong-password" ]]; then
-    error ".env의 GRAFANA_ADMIN_PASSWORD가 설정되지 않았거나 기본값입니다."
-    exit 1
+    admin_pw="$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 20)"
+    set_env_val "GRAFANA_ADMIN_PASSWORD" "'${admin_pw}'"
+    success "GRAFANA_ADMIN_PASSWORD가 기본값이라 자동 생성했습니다 (admin / ${admin_pw})."
   fi
 
   if [[ -z "$db_pw" ]]; then
@@ -253,10 +275,10 @@ cmd_status() {
   "${COMPOSE_CMD[@]}" ps
 
   local host_ip port bind_ip cidr
-  host_ip="$(get_env_val MONITORING_HOST_IP "192.168.10.10")"
+  host_ip="$(get_env_val MONITORING_HOST_IP "172.16.10.100")"
   port="$(get_env_val NGINX_HTTPS_PORT "8443")"
   bind_ip="$(get_env_val NGINX_BIND_IP "127.0.0.1")"
-  cidr="$(get_env_val IT_TEAM_ALLOWED_CIDR "192.168.20.0/24")"
+  cidr="$(get_env_val IT_TEAM_ALLOWED_CIDR "172.16.20.0/24")"
 
   echo
   echo -e "${BOLD}=== 접속 안내 ===${NC}"

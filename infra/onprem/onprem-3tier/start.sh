@@ -69,15 +69,42 @@ dc() {
   shift
   (cd "$dir" && docker compose -f compose.yml "$@")
 }
+
+# 필수 .env 파일이 없으면 .env.example에서 자동 생성 (기존 ./env 파일이 있으면 .env로 복사)
+if [[ ! -f "$DB_DIR/.env" && -f "$DB_DIR/.env.example" ]]; then
+  cp "$DB_DIR/.env.example" "$DB_DIR/.env"
+  log "Created $DB_DIR/.env from .env.example"
+fi
+if [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/env" ]]; then
+  cp "$WAS_DIR/env" "$WAS_DIR/.env"
+  log "Copied $WAS_DIR/env to $WAS_DIR/.env"
+elif [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/.env.example" ]]; then
+  cp "$WAS_DIR/.env.example" "$WAS_DIR/.env"
+  log "Created $WAS_DIR/.env from .env.example"
+fi
+[[ -f "$WAS_DIR/.env" ]] || fail "$WAS_DIR/.env 누락 (onprem-was/.env.example을 .env로 복사하세요)"
+
 for tier in db was web; do
   dir=$(tier_dir "$tier")
   [[ -f "$dir/compose.yml" ]] || fail "$dir/compose.yml 누락"
   dc "$tier" config --quiet
 done
 
-# DB Secrets는 기존 파일만 사용하며 값을 변경하거나 출력하지 않음.
+# DB 초기화 스크립트 실행 권한 보장
+[[ ! -f "$DB_DIR/mysql/init/01-create-user.sh" ]] || chmod +x "$DB_DIR/mysql/init/01-create-user.sh"
+
+# DB Secrets 준비: 없으면 24자리 영문/숫자로 자동 생성, 있으면 형식 검증 및 mysql 컨테이너 읽기 권한 보장
+install -d -m 700 "$DB_DIR/secrets"
+DB_PW_REGEX='^[a-zA-Z0-9_@#%+=.,:!-]{16,128}$'
 for name in mysql_root db_auditor db_monitor web_reader; do
-  [[ -s "$DB_DIR/secrets/${name}_password.txt" ]] || fail "DB Secret 누락: ${name}_password.txt"
+  sec_file="$DB_DIR/secrets/${name}_password.txt"
+  if [[ ! -s "$sec_file" ]]; then
+    tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 > "$sec_file"
+    log "Generated DB secret: ${name}_password.txt"
+  fi
+  pw_val="$(tr -d '\r\n' < "$sec_file")"
+  [[ "$pw_val" =~ $DB_PW_REGEX ]] || fail "DB Secret 형식 오류(${name}_password.txt): 16~128자 영문/숫자/허용 특수문자만 사용 가능"
+  chmod 644 "$sec_file"
 done
 
 STAGE=networks
@@ -93,21 +120,42 @@ done
 STAGE=images
 if (( PREPARE )); then
   dc db pull
-  dc was build was
+  docker build -t "$WAS_IMAGE" "$WAS_DIR"
   dc web pull
+else
+  # 최초 실행 시 누락된 이미지가 있으면 --prepare 없이도 자동으로 pull/build 수행
+  for tier in db was web; do
+    images=$(dc "$tier" config --images)
+    [[ -n "$images" ]] || fail "$tier 이미지 설정 누락"
+    missing=0
+    while IFS= read -r img; do
+      if [[ -n "$img" ]] && ! docker image inspect "$img" >/dev/null 2>&1; then
+        missing=1
+        break
+      fi
+    done <<< "$images"
+    if (( missing )); then
+      log "$tier 누락 이미지 자동 준비 중..."
+      if [[ "$tier" == "was" ]]; then
+        docker build -t "$WAS_IMAGE" "$WAS_DIR"
+      else
+        dc "$tier" pull
+      fi
+    fi
+  done
 fi
-# 서비스 구동 전에 필요한 이미지가 모두 로컬에 존재하는지 점검.
+# 서비스 구동 전에 필요한 이미지가 모두 로컬에 존재하는지 최종 점검.
 for tier in db was web; do
   images=$(dc "$tier" config --images)
   [[ -n "$images" ]] || fail "$tier 이미지 설정 누락"
   while IFS= read -r img; do
-    [[ -z "$img" ]] || docker image inspect "$img" >/dev/null || fail "이미지 누락: $img (온라인에서 --prepare 실행)"
+    [[ -z "$img" ]] || docker image inspect "$img" >/dev/null || fail "이미지 누락: $img"
   done <<< "$images"
 done
 docker image inspect "$WAS_IMAGE" >/dev/null || fail "$WAS_IMAGE 누락"
 
 STAGE=secrets
-# WAS는 UID/GID 10001 사용. 기존 해시/세션 키를 유지한다.
+# WAS는 UID/GID 10001 사용. 기존 해시/세션 키를 유지하되 길이 미달 시 재생성한다.
 SECRET_DIR="$WAS_DIR/secrets"
 install -d -m 700 "$SECRET_DIR"
 # 신규 직원 비밀번호는 터미널에서 입력 (시연 계정이면 기존 지정값 입력).
@@ -129,6 +177,7 @@ make_secret() {
   chown root:10001 "$path"
   chmod 640 "$path"
 }
+WAS_SECRET_CHANGED=0
 HASH="$SECRET_DIR/staff_password_hash.txt"
 if [[ ! -e "$HASH" ]]; then
   [[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
@@ -136,10 +185,20 @@ if [[ ! -e "$HASH" ]]; then
   [[ -n "$STAFF_PASSWORD" ]] || fail '빈 비밀번호는 허용되지 않습니다.'
   make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<< "$STAFF_PASSWORD"
   unset STAFF_PASSWORD
+  WAS_SECRET_CHANGED=1
 else
   make_secret "$HASH" ''
 fi
-make_secret "$SECRET_DIR/session_secret_key.txt" 'import secrets; print(secrets.token_hex(32))'
+SESSION_KEY_FILE="$SECRET_DIR/session_secret_key.txt"
+if [[ -e "$SESSION_KEY_FILE" ]] && [[ "$(tr -d '\r\n' < "$SESSION_KEY_FILE" | wc -c)" -lt 32 ]]; then
+  log "기존 session_secret_key.txt 길이가 32자 미만이라 재생성합니다."
+  rm -f -- "$SESSION_KEY_FILE"
+  WAS_SECRET_CHANGED=1
+fi
+if [[ ! -e "$SESSION_KEY_FILE" ]]; then
+  WAS_SECRET_CHANGED=1
+fi
+make_secret "$SESSION_KEY_FILE" 'import secrets; print(secrets.token_hex(32))'
 # 공유 DB Secret은 MySQL 소유권을 유지하고 WAS 사용자 읽기 ACL만 추가.
 setfacl -m u:10001:r "$DB_DIR/secrets/web_reader_password.txt"
 # SELinux 활성 환경: 공유 가능한 container_file_t 라벨 적용.
@@ -164,9 +223,13 @@ dc was run --rm --no-deps --pull never --entrypoint sh was -ec '
 # 서비스 기동 실패 시 현재 단계 로그를 남기고 이후 단계 중단.
 start_tier() {
   local tier=$1 seconds=$2
+  local extra_flags=()
+  if [[ "$tier" == "was" && "$WAS_SECRET_CHANGED" -eq 1 ]]; then
+    extra_flags+=(--force-recreate)
+  fi
   STAGE=$tier
   log "Starting $tier ..."
-  if ! dc "$tier" up -d --no-build --pull never --wait --wait-timeout "$seconds"; then
+  if ! dc "$tier" up -d --no-build --pull never --wait --wait-timeout "$seconds" "${extra_flags[@]}"; then
     dc "$tier" ps -a || true
     fail "$tier 실행 실패: cd $(tier_dir "$tier"); docker compose logs --tail 100"
   fi
@@ -197,5 +260,5 @@ log 'WEB HTTP / Reverse Proxy OK'
 
 STAGE=summary
 for tier in db was web; do dc "$tier" ps; done
-log "All services ready: $WEB_URL"
+log "All services ready: $WEB_URL (도메인: http://staff.air-orca.internal)"
 # 복제 상태 및 데이터 최신성은 별도 검증 대상이며 기동 조건이 아니다.

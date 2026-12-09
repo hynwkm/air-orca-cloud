@@ -85,3 +85,7 @@ TO 'db_monitor'@'%';
 SQL
 
 echo "[OK] DB 사용자 및 권한 설정 완료"
+
+# source 방식으로 실행되더라도 상위 docker-entrypoint.sh에 셸 옵션/trap이 남지 않도록 복원
+trap - EXIT
+set +Eeuo pipefail

@@ -7,8 +7,10 @@ FROM python:3.12-slim
 # Python 실행 환경 설정
 # pyc 캐시 파일 생성 방지
 # 로그 버퍼링 없이 표준 출력으로 전달
+# HOME=/tmp: --no-create-home 계정(airorca)에서 Gunicorn control socket 생성 권한 오류 방지
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    HOME=/tmp
 
 # 컨테이너 내부 작업 디렉터리 설정
 WORKDIR /app
