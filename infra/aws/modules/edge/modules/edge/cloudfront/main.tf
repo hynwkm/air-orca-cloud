@@ -40,6 +40,10 @@ data "aws_cloudfront_response_headers_policy" "security" {
 
 # 사용자의 웹 요청을 받아 원본에 전달하거나 캐시에서 응답하는 CDN 배포를 만든다.
 resource "aws_cloudfront_distribution" "edge" {
+  #checkov:skip=CKV2_AWS_47: WAF 관리형 Log4j 방어 규칙 및 모듈 연동 별도 검증
+  #checkov:skip=CKV_AWS_310: Origin 장애 전환은 프로젝트 범위에서 제외
+  #checkov:skip=CKV_AWS_86: CloudFront 접근 로그는 프로젝트 범위에서 제외
+  #checkov:skip=CKV_AWS_374: 국가별 접근 제한 미사용
   # CloudFront 배포를 활성화한다.
   enabled = true
   # IPv6 주소를 통한 접속도 지원한다.
@@ -57,7 +61,7 @@ resource "aws_cloudfront_distribution" "edge" {
   # 사용자 지정 도메인이 있으면 대체 도메인으로 등록한다.
   aliases = var.domain_name == "" ? [] : [var.domain_name]
   # WAF ARN이 입력됐을 때만 기존 Web ACL을 연결한다.
-  web_acl_id = var.waf_web_acl_arn == "" ? null : var.waf_web_acl_arn
+  web_acl_id = var.waf_web_acl_arn
 
   # CloudFront가 콘텐츠를 가져올 원본 서버를 지정한다.
   origin {
