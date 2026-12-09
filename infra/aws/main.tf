@@ -12,7 +12,7 @@ module "vpc" {
 }
 # 팀장님의 기존 WAF 모듈 호출
 module "waf" {
-  source = "../../air-orca-cloud-MT/air-orca-cloud-aws-monitoring/modules/waf"
+  source = "./modules/monitoring/modules/waf"
 
   providers = {
     aws = aws.use1
