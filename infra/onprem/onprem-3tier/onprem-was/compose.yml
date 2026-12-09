@@ -1,25 +1,12 @@
-# WAS Docker Compose 
+# WAS Docker Compose
+name: air-orca-onprem-was
 
 services:
   was:
-    # WAS 이미지
-    image: airorca-was:1.0.0
+    image: airorca-was:1.0
 
     # 컨테이너 이름
     container_name: airorca-was
-
-    # 자동 재시작
-    restart: always
-
-    # 환경변수
-    #DB 접속정보, 직원 인증, 세션 및 heartbeat
-    env_file: 
-      - ./env
-
-    # Docker 네트워크
-    networks:
-      - db-network
-      - web-network
 
     # Docker Secrets, DB조회계정 비밀번호, 직원 비번 해시 및 세션 서명 키
     secrets:
@@ -27,28 +14,33 @@ services:
       - staff_password_hash
       - session_secret_key
 
-    # 내부 서비스 포트, docker 네트워크 내부에서 사용
-    expose:
-      - "{APP_PORT:-8000}"
-    
-    # WAS 리소스 사용량 제한
-    # 동일 VM에서 동작하는 DB, WEB, DNS 자원 보호
-    cpus: "1.0"
-    mem_limit: 512m
+    # 환경변수
+    # DB 접속정보, 직원 인증, 세션 및 heartbeat (.env.example -> .env)
+    env_file:
+      - ./.env
+
+    # Docker 네트워크
+    networks:
+      - db-network
+      - web-network
+
+    # 자동 재시작
+    restart: always
 
     # WAS Health Check
     # /health API를 통해 WAS 및 로컬 DB 조회 가능 여부 확인
     healthcheck:
-      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('APP_PORT', '8000') + '/health', timeout=8).close()"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('APP_PORT', '8000') + '/health', timeout=8).close()",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 30s
-
-    # 정상 종료 대기
-  
-    # Gunicorn의 Graceful Shutdown 고려
-    stop_grace_period: 40s
 
     # Docker 로그 관리
     # 로그 파일 증가로 인한 디스크 공간 부족 방지
@@ -58,6 +50,19 @@ services:
         max-size: "10m"
         max-file: "3"
 
+    # WAS 리소스 사용량 제한
+    # 동일 VM에서 동작하는 DB, WEB, DNS 자원 보호
+    cpus: "1.0"
+
+    # 내부 서비스 포트, docker 네트워크 내부에서 사용
+    expose:
+      - "${APP_PORT:-8000}"
+    mem_limit: 512m
+
+    # 정상 종료 대기
+
+    # Gunicorn의 Graceful Shutdown 고려
+    stop_grace_period: 40s
 
 # ==========================================
 # Docker 공유 네트워크
@@ -74,7 +79,6 @@ networks:
     name: db-network
     external: true
 
-
 # ==========================================
 # Docker Secrets
 # ==========================================
@@ -82,7 +86,7 @@ networks:
 secrets:
   # 기존 DB 조회 전용 계정 비밀번호 재사용
   web_reader_password:
-    file: ../db/secrets/web_reader_password.txt
+    file: ../onprem-db/secrets/web_reader_password.txt
 
   # 직원 로그인 비밀번호 해시
   # 최초 실행 시 생성, 이후 기존 파일 재사용
@@ -93,6 +97,3 @@ secrets:
   # 최초 실행 시 생성, 이후 기존 파일 재사용
   session_secret_key:
     file: ./secrets/session_secret_key.txt
-
-
-

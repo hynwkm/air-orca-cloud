@@ -12,7 +12,7 @@ module "vpc" {
 }
 # 팀장님의 기존 WAF 모듈 호출
 module "waf" {
-  source = "../../air-orca-cloud-MT/air-orca-cloud-aws-monitoring/modules/waf"
+  source = "./modules/monitoring/modules/waf"
 
   providers = {
     aws = aws.use1
@@ -24,8 +24,9 @@ module "waf" {
 
 # Edge 모듈 호출
 module "edge" {
-  source = "./modules/edge"
-
+  source         = "./modules/edge"
+  domain_name    = var.domain_name
+  hosted_zone_id = var.hosted_zone_id
   providers = {
     aws          = aws
     aws.virginia = aws.use1
