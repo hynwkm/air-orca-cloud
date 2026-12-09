@@ -97,7 +97,7 @@ done
 # DB 초기화 스크립트 실행 권한 보장
 [[ ! -f "$DB_DIR/mysql/init/01-create-user.sh" ]] || chmod +x "$DB_DIR/mysql/init/01-create-user.sh"
 
-# DB Secrets 준비: 없으면 24자리 영문/숫자로 자동 생성, 있으면 형식 검증 및 mysql 컨테이너 읽기 권한 보장
+# DB Secrets 준비: 없으면 24자리 영문/숫자로 자동 생성, 예시/미초기화 상태의 형식 오류 파일은 재생성
 install -d -m 700 "$DB_DIR/secrets"
 DB_PW_REGEX='^[a-zA-Z0-9_@#%+=.,:!-]{16,128}$'
 for name in mysql_root db_auditor db_monitor web_reader; do
@@ -105,6 +105,15 @@ for name in mysql_root db_auditor db_monitor web_reader; do
 	if [[ ! -s "$sec_file" ]]; then
 		head -c 1024 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-24 >"$sec_file"
 		log "Generated DB secret: ${name}_password.txt"
+	else
+		pw_val="$(tr -d '\r\n' <"$sec_file")"
+		if [[ "$pw_val" =~ ^[[:space:]]*# || "$pw_val" == "test" || "$pw_val" == "monitor" ]]; then
+			log "예시/플레이스홀더 DB secret(${name}_password.txt)을 감지하여 재생성합니다."
+			head -c 1024 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-24 >"$sec_file"
+		elif [[ ! "$pw_val" =~ $DB_PW_REGEX && ! -d "$RAID/mysql" ]]; then
+			log "형식 미달 DB secret(${name}_password.txt)을 감지하여 재생성합니다."
+			head -c 1024 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-24 >"$sec_file"
+		fi
 	fi
 	pw_val="$(tr -d '\r\n' <"$sec_file")"
 	[[ "$pw_val" =~ $DB_PW_REGEX ]] || fail "DB Secret 형식 오류(${name}_password.txt): 16~128자 영문/숫자/허용 특수문자만 사용 가능"
