@@ -15,24 +15,27 @@ PREPARE=0
 STAGE=preflight
 TEMP_FILE=''
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
-fail() { log "ERROR: $*" >&2; exit 1; }
+fail() {
+	log "ERROR: $*" >&2
+	exit 1
+}
 cleanup() { if [[ -n "$TEMP_FILE" ]]; then rm -f -- "$TEMP_FILE"; fi; }
 trap cleanup EXIT
 # 오류 발생 시 실행 단계, 줄 번호, 종료 코드 출력.
 on_error() {
-  local rc="$1"
-  local line="$2"
-  log "ERROR: 단계=$STAGE, 줄=$line, 종료코드=$rc" >&2
-  exit "$rc"
+	local rc="$1"
+	local line="$2"
+	log "ERROR: 단계=$STAGE, 줄=$line, 종료코드=$rc" >&2
+	exit "$rc"
 }
 trap 'on_error "$?" "$LINENO"' ERR
 
 # --prepare: 최초 이미지 다운로드/빌드가 필요한 경우에만 사용.
 # 기본 실행은 로컬 이미지만 사용하므로 AWS/인터넷 단절에도 대응 가능.
 case "${1:-}" in
-  '') ;;
-  --prepare) PREPARE=1 ;;
-  *) fail "사용법: $0 [--prepare]" ;;
+'') ;;
+--prepare) PREPARE=1 ;;
+*) fail "사용법: $0 [--prepare]" ;;
 esac
 [[ $# -le 1 ]] || fail '인자가 너무 많습니다.'
 [[ $EUID -eq 0 ]] || fail 'sudo bash start.sh 로 실행하세요.'
@@ -40,7 +43,7 @@ cd "$ROOT"
 
 # 동일 스크립트의 동시 실행 방지 (별도 수동 Compose 명령까지 막지는 않음).
 for cmd in docker mountpoint findmnt flock curl setfacl timeout; do
-  command -v "$cmd" >/dev/null || fail "필수 명령 누락: $cmd"
+	command -v "$cmd" >/dev/null || fail "필수 명령 누락: $cmd"
 done
 exec 9>/run/lock/airorca-start.lock
 flock -n 9 || fail '다른 start.sh가 실행 중입니다.'
@@ -56,38 +59,38 @@ compose_help=$(docker compose up --help)
 # 각 Compose의 .env와 상대 경로를 해당 디렉터리 기준으로 해석.
 # 논리적 서비스 이름(db/was/web)을 실제 디렉터리로 매핑한다.
 tier_dir() {
-  case "$1" in
-    db) printf '%s\n' "$DB_DIR" ;;
-    was) printf '%s\n' "$WAS_DIR" ;;
-    web) printf '%s\n' "$WEB_DIR" ;;
-    *) fail "알 수 없는 서비스: $1" ;;
-  esac
+	case "$1" in
+	db) printf '%s\n' "$DB_DIR" ;;
+	was) printf '%s\n' "$WAS_DIR" ;;
+	web) printf '%s\n' "$WEB_DIR" ;;
+	*) fail "알 수 없는 서비스: $1" ;;
+	esac
 }
 dc() {
-  local dir
-  dir=$(tier_dir "$1")
-  shift
-  (cd "$dir" && docker compose -f compose.yml "$@")
+	local dir
+	dir=$(tier_dir "$1")
+	shift
+	(cd "$dir" && docker compose -f compose.yml "$@")
 }
 
 # 필수 .env 파일이 없으면 .env.example에서 자동 생성 (기존 ./env 파일이 있으면 .env로 복사)
 if [[ ! -f "$DB_DIR/.env" && -f "$DB_DIR/.env.example" ]]; then
-  cp "$DB_DIR/.env.example" "$DB_DIR/.env"
-  log "Created $DB_DIR/.env from .env.example"
+	cp "$DB_DIR/.env.example" "$DB_DIR/.env"
+	log "Created $DB_DIR/.env from .env.example"
 fi
 if [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/env" ]]; then
-  cp "$WAS_DIR/env" "$WAS_DIR/.env"
-  log "Copied $WAS_DIR/env to $WAS_DIR/.env"
+	cp "$WAS_DIR/env" "$WAS_DIR/.env"
+	log "Copied $WAS_DIR/env to $WAS_DIR/.env"
 elif [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/.env.example" ]]; then
-  cp "$WAS_DIR/.env.example" "$WAS_DIR/.env"
-  log "Created $WAS_DIR/.env from .env.example"
+	cp "$WAS_DIR/.env.example" "$WAS_DIR/.env"
+	log "Created $WAS_DIR/.env from .env.example"
 fi
 [[ -f "$WAS_DIR/.env" ]] || fail "$WAS_DIR/.env 누락 (onprem-was/.env.example을 .env로 복사하세요)"
 
 for tier in db was web; do
-  dir=$(tier_dir "$tier")
-  [[ -f "$dir/compose.yml" ]] || fail "$dir/compose.yml 누락"
-  dc "$tier" config --quiet
+	dir=$(tier_dir "$tier")
+	[[ -f "$dir/compose.yml" ]] || fail "$dir/compose.yml 누락"
+	dc "$tier" config --quiet
 done
 
 # DB 초기화 스크립트 실행 권한 보장
@@ -97,14 +100,14 @@ done
 install -d -m 700 "$DB_DIR/secrets"
 DB_PW_REGEX='^[a-zA-Z0-9_@#%+=.,:!-]{16,128}$'
 for name in mysql_root db_auditor db_monitor web_reader; do
-  sec_file="$DB_DIR/secrets/${name}_password.txt"
-  if [[ ! -s "$sec_file" ]]; then
-    tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24 > "$sec_file"
-    log "Generated DB secret: ${name}_password.txt"
-  fi
-  pw_val="$(tr -d '\r\n' < "$sec_file")"
-  [[ "$pw_val" =~ $DB_PW_REGEX ]] || fail "DB Secret 형식 오류(${name}_password.txt): 16~128자 영문/숫자/허용 특수문자만 사용 가능"
-  chmod 644 "$sec_file"
+	sec_file="$DB_DIR/secrets/${name}_password.txt"
+	if [[ ! -s "$sec_file" ]]; then
+		tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24 >"$sec_file"
+		log "Generated DB secret: ${name}_password.txt"
+	fi
+	pw_val="$(tr -d '\r\n' <"$sec_file")"
+	[[ "$pw_val" =~ $DB_PW_REGEX ]] || fail "DB Secret 형식 오류(${name}_password.txt): 16~128자 영문/숫자/허용 특수문자만 사용 가능"
+	chmod 644 "$sec_file"
 done
 
 STAGE=networks
@@ -119,47 +122,47 @@ fi
 
 # 외부 공유 네트워크: 없을 때만 생성, 기존 네트워크 재사용.
 for net in db-network web-network; do
-  if ! docker network inspect "$net" >/dev/null 2>&1; then
-    docker network create --driver bridge "$net" >/dev/null
-  fi
-  [[ $(docker network inspect -f '{{.Driver}}' "$net") == bridge ]] || fail "$net: bridge 네트워크 아님"
-  log "Network OK: $net"
+	if ! docker network inspect "$net" >/dev/null 2>&1; then
+		docker network create --driver bridge "$net" >/dev/null
+	fi
+	[[ $(docker network inspect -f '{{.Driver}}' "$net") == bridge ]] || fail "$net: bridge 네트워크 아님"
+	log "Network OK: $net"
 done
 
 STAGE=images
-if (( PREPARE )); then
-  dc db pull
-  docker build -t "$WAS_IMAGE" "$WAS_DIR"
-  dc web pull
+if ((PREPARE)); then
+	dc db pull
+	docker build -t "$WAS_IMAGE" "$WAS_DIR"
+	dc web pull
 else
-  # 최초 실행 시 누락된 이미지가 있으면 --prepare 없이도 자동으로 pull/build 수행
-  for tier in db was web; do
-    images=$(dc "$tier" config --images)
-    [[ -n "$images" ]] || fail "$tier 이미지 설정 누락"
-    missing=0
-    while IFS= read -r img; do
-      if [[ -n "$img" ]] && ! docker image inspect "$img" >/dev/null 2>&1; then
-        missing=1
-        break
-      fi
-    done <<< "$images"
-    if (( missing )); then
-      log "$tier 누락 이미지 자동 준비 중..."
-      if [[ "$tier" == "was" ]]; then
-        docker build -t "$WAS_IMAGE" "$WAS_DIR"
-      else
-        dc "$tier" pull
-      fi
-    fi
-  done
+	# 최초 실행 시 누락된 이미지가 있으면 --prepare 없이도 자동으로 pull/build 수행
+	for tier in db was web; do
+		images=$(dc "$tier" config --images)
+		[[ -n "$images" ]] || fail "$tier 이미지 설정 누락"
+		missing=0
+		while IFS= read -r img; do
+			if [[ -n "$img" ]] && ! docker image inspect "$img" >/dev/null 2>&1; then
+				missing=1
+				break
+			fi
+		done <<<"$images"
+		if ((missing)); then
+			log "$tier 누락 이미지 자동 준비 중..."
+			if [[ "$tier" == "was" ]]; then
+				docker build -t "$WAS_IMAGE" "$WAS_DIR"
+			else
+				dc "$tier" pull
+			fi
+		fi
+	done
 fi
 # 서비스 구동 전에 필요한 이미지가 모두 로컬에 존재하는지 최종 점검.
 for tier in db was web; do
-  images=$(dc "$tier" config --images)
-  [[ -n "$images" ]] || fail "$tier 이미지 설정 누락"
-  while IFS= read -r img; do
-    [[ -z "$img" ]] || docker image inspect "$img" >/dev/null || fail "이미지 누락: $img"
-  done <<< "$images"
+	images=$(dc "$tier" config --images)
+	[[ -n "$images" ]] || fail "$tier 이미지 설정 누락"
+	while IFS= read -r img; do
+		[[ -z "$img" ]] || docker image inspect "$img" >/dev/null || fail "이미지 누락: $img"
+	done <<<"$images"
 done
 docker image inspect "$WAS_IMAGE" >/dev/null || fail "$WAS_IMAGE 누락"
 
@@ -170,21 +173,21 @@ install -d -m 700 "$SECRET_DIR"
 # 신규 직원 비밀번호는 터미널에서 입력 (시연 계정이면 기존 지정값 입력).
 # 평문을 스크립트나 Docker 명령 인수에 저장하지 않는다.
 make_secret() {
-  local path=$1 code=$2
-  shift 2
-  [[ ! -e "$path" || -s "$path" ]] || fail "빈 Secret 파일: $path"
-  [[ ! -L "$path" ]] || fail "Secret 심볼릭 링크 금지: $path"
-  if [[ ! -e "$path" ]]; then
-    TEMP_FILE=$(mktemp "$SECRET_DIR/.secret.XXXXXX")
-    docker run --rm -i --pull never --network none --entrypoint python "$WAS_IMAGE" -c "$code" "$@" > "$TEMP_FILE"
-    [[ -s "$TEMP_FILE" ]] || fail "Secret 생성 실패: $path"
-    chown root:10001 "$TEMP_FILE"
-    chmod 640 "$TEMP_FILE"
-    mv -- "$TEMP_FILE" "$path"
-    TEMP_FILE=''
-  fi
-  chown root:10001 "$path"
-  chmod 640 "$path"
+	local path=$1 code=$2
+	shift 2
+	[[ ! -e "$path" || -s "$path" ]] || fail "빈 Secret 파일: $path"
+	[[ ! -L "$path" ]] || fail "Secret 심볼릭 링크 금지: $path"
+	if [[ ! -e "$path" ]]; then
+		TEMP_FILE=$(mktemp "$SECRET_DIR/.secret.XXXXXX")
+		docker run --rm -i --pull never --network none --entrypoint python "$WAS_IMAGE" -c "$code" "$@" >"$TEMP_FILE"
+		[[ -s "$TEMP_FILE" ]] || fail "Secret 생성 실패: $path"
+		chown root:10001 "$TEMP_FILE"
+		chmod 640 "$TEMP_FILE"
+		mv -- "$TEMP_FILE" "$path"
+		TEMP_FILE=''
+	fi
+	chown root:10001 "$path"
+	chmod 640 "$path"
 }
 WAS_SECRET_CHANGED=0
 HASH="$SECRET_DIR/staff_password_hash.txt"
@@ -193,40 +196,41 @@ if [[ -e "$HASH" ]] && grep -qE '^[[:space:]]*#' "$HASH"; then
   rm -f -- "$HASH"
 fi
 if [[ ! -e "$HASH" ]]; then
-  [[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
-  read -rs -p '직원 계정 비밀번호 입력: ' STAFF_PASSWORD; echo
-  [[ -n "$STAFF_PASSWORD" ]] || fail '빈 비밀번호는 허용되지 않습니다.'
-  make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<< "$STAFF_PASSWORD"
-  unset STAFF_PASSWORD
-  WAS_SECRET_CHANGED=1
+	[[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
+	read -rs -p '직원 계정 비밀번호 입력: ' STAFF_PASSWORD
+	echo
+	[[ -n "$STAFF_PASSWORD" ]] || fail '빈 비밀번호는 허용되지 않습니다.'
+	make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
+	unset STAFF_PASSWORD
+	WAS_SECRET_CHANGED=1
 else
-  make_secret "$HASH" ''
+	make_secret "$HASH" ''
 fi
 SESSION_KEY_FILE="$SECRET_DIR/session_secret_key.txt"
 if [[ -e "$SESSION_KEY_FILE" ]]; then
-  session_char_len="$(tr -d '[:space:]' < "$SESSION_KEY_FILE" | wc -m)"
-  if grep -qE '^[[:space:]]*#' "$SESSION_KEY_FILE" || [[ "$session_char_len" -lt 32 ]]; then
-    log "기존 session_secret_key.txt가 예시 주석이거나 32자 미만이라 재생성합니다."
-    rm -f -- "$SESSION_KEY_FILE"
-    WAS_SECRET_CHANGED=1
-  fi
+	session_char_len="$(tr -d '[:space:]' <"$SESSION_KEY_FILE" | wc -m)"
+	if grep -qE '^[[:space:]]*#' "$SESSION_KEY_FILE" || [[ "$session_char_len" -lt 32 ]]; then
+		log "기존 session_secret_key.txt가 예시 주석이거나 32자 미만이라 재생성합니다."
+		rm -f -- "$SESSION_KEY_FILE"
+		WAS_SECRET_CHANGED=1
+	fi
 fi
 if [[ ! -e "$SESSION_KEY_FILE" ]]; then
-  WAS_SECRET_CHANGED=1
+	WAS_SECRET_CHANGED=1
 fi
 make_secret "$SESSION_KEY_FILE" 'import secrets; print(secrets.token_hex(32))'
 # 공유 DB Secret은 MySQL 소유권을 유지하고 WAS 사용자 읽기 ACL만 추가.
 setfacl -m u:10001:r "$DB_DIR/secrets/web_reader_password.txt"
 # SELinux 활성 환경: 공유 가능한 container_file_t 라벨 적용.
 if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then
-  command -v semanage >/dev/null || fail 'policycoreutils-python-utils 설치 필요'
-  command -v restorecon >/dev/null || fail 'restorecon 명령 필요'
-  for dir in "$DB_DIR/secrets" "$SECRET_DIR"; do
-    # 실제 Secret 디렉터리의 절대 경로를 기준으로 fcontext 규칙 설정.
-    rule="$dir(/.*)?"
-    semanage fcontext -a -t container_file_t "$rule" 2>/dev/null || semanage fcontext -m -t container_file_t "$rule"
-    restorecon -R "$dir"
-  done
+	command -v semanage >/dev/null || fail 'policycoreutils-python-utils 설치 필요'
+	command -v restorecon >/dev/null || fail 'restorecon 명령 필요'
+	for dir in "$DB_DIR/secrets" "$SECRET_DIR"; do
+		# 실제 Secret 디렉터리의 절대 경로를 기준으로 fcontext 규칙 설정.
+		rule="$dir(/.*)?"
+		semanage fcontext -a -t container_file_t "$rule" 2>/dev/null || semanage fcontext -m -t container_file_t "$rule"
+		restorecon -R "$dir"
+	done
 fi
 # 실제 WAS 사용자로 Secret 마운트와 접근 가능 여부 확인.
 # 변수는 WAS 컨테이너 내부에서 해석한다.
@@ -238,17 +242,17 @@ dc was run --rm --no-deps --pull never --entrypoint sh was -ec '
 
 # 서비스 기동 실패 시 현재 단계 로그를 남기고 이후 단계 중단.
 start_tier() {
-  local tier=$1 seconds=$2
-  local extra_flags=()
-  if [[ "$tier" == "was" && "$WAS_SECRET_CHANGED" -eq 1 ]]; then
-    extra_flags+=(--force-recreate)
-  fi
-  STAGE=$tier
-  log "Starting $tier ..."
-  if ! dc "$tier" up -d --no-build --pull never --wait --wait-timeout "$seconds" "${extra_flags[@]}"; then
-    dc "$tier" ps -a || true
-    fail "$tier 실행 실패: cd $(tier_dir "$tier"); docker compose logs --tail 100"
-  fi
+	local tier=$1 seconds=$2
+	local extra_flags=()
+	if [[ "$tier" == "was" && "$WAS_SECRET_CHANGED" -eq 1 ]]; then
+		extra_flags+=(--force-recreate)
+	fi
+	STAGE=$tier
+	log "Starting $tier ..."
+	if ! dc "$tier" up -d --no-build --pull never --wait --wait-timeout "$seconds" "${extra_flags[@]}"; then
+		dc "$tier" ps -a || true
+		fail "$tier 실행 실패: cd $(tier_dir "$tier"); docker compose logs --tail 100"
+	fi
 }
 # DB → 실제 TCP 인증 및 6개 테이블 조회 검증 (빈 테이블도 허용).
 start_tier db 300
