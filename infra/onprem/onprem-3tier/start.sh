@@ -113,11 +113,11 @@ done
 STAGE=networks
 # 방화벽(firewalld) 활성 시 직원용 웹 포트(http/80) 멱등적 허용
 if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
-  if ! firewall-cmd --quiet --query-service=http; then
-    firewall-cmd --permanent --add-service=http >/dev/null
-    firewall-cmd --reload >/dev/null
-    log "Firewall OK: http(80/tcp)"
-  fi
+	if ! firewall-cmd --quiet --query-service=http; then
+		firewall-cmd --permanent --add-service=http >/dev/null
+		firewall-cmd --reload >/dev/null
+		log "Firewall OK: http(80/tcp)"
+	fi
 fi
 
 # 외부 공유 네트워크: 없을 때만 생성, 기존 네트워크 재사용.
@@ -192,8 +192,8 @@ make_secret() {
 WAS_SECRET_CHANGED=0
 HASH="$SECRET_DIR/staff_password_hash.txt"
 if [[ -e "$HASH" ]] && grep -qE '^[[:space:]]*#' "$HASH"; then
-  log "예시 주석 파일($HASH)을 감지하여 새로 생성합니다."
-  rm -f -- "$HASH"
+	log "예시 주석 파일($HASH)을 감지하여 새로 생성합니다."
+	rm -f -- "$HASH"
 fi
 if [[ ! -e "$HASH" ]]; then
 	[[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
