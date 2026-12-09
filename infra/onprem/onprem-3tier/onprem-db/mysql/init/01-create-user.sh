@@ -1,4 +1,3 @@
-
 #!/bin/bash
 set -Eeuo pipefail
 
@@ -17,8 +16,8 @@ DATABASE_NAME="${MYSQL_DATABASE:?MYSQL_DATABASE is not set}"
 # 2. DB 이름 검증 (프로젝트 규칙: 영문 시작, 영문/숫자 최대 64자)
 # GRANT에서 와일드카드로 해석될 수 있는 _ 및 % 제외
 if [[ ! "$DATABASE_NAME" =~ ^[a-zA-Z][a-zA-Z0-9]{0,63}$ ]]; then
-    echo "[ERROR] Invalid database name."
-    exit 1
+	echo "[ERROR] Invalid database name."
+	exit 1
 fi
 
 # 3. 비밀번호 검증
@@ -26,11 +25,11 @@ fi
 PASSWORD_REGEX='^[a-zA-Z0-9_@#%+=.,:!-]{16,128}$'
 
 for PASSWORD in "$ROOT_PASSWORD" "$AUDITOR_PASSWORD" "$WEB_PASSWORD" "$MONITOR_PASSWORD"; do
-    if [[ ! "$PASSWORD" =~ $PASSWORD_REGEX ]]; then
-        echo "[ERROR] Password format is invalid."
-        echo "[ERROR] Use 16-128 characters from the allowed set."
-        exit 1
-    fi
+	if [[ ! "$PASSWORD" =~ $PASSWORD_REGEX ]]; then
+		echo "[ERROR] Password format is invalid."
+		echo "[ERROR] Use 16-128 characters from the allowed set."
+		exit 1
+	fi
 done
 
 # 4. 임시 MySQL 인증 설정 파일 생성
@@ -38,12 +37,12 @@ MYSQL_CNF="$(mktemp)"
 chmod 600 "$MYSQL_CNF"
 
 cleanup() {
-    rm -f "$MYSQL_CNF"
+	rm -f "$MYSQL_CNF"
 }
 trap cleanup EXIT
 
 # 5. MySQL root 인증 정보 저장
-cat > "$MYSQL_CNF" <<EOF
+cat >"$MYSQL_CNF" <<EOF
 [client]
 user=root
 password="${ROOT_PASSWORD}"
