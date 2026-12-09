@@ -108,6 +108,15 @@ for name in mysql_root db_auditor db_monitor web_reader; do
 done
 
 STAGE=networks
+# 방화벽(firewalld) 활성 시 직원용 웹 포트(http/80) 멱등적 허용
+if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
+  if ! firewall-cmd --quiet --query-service=http; then
+    firewall-cmd --permanent --add-service=http >/dev/null
+    firewall-cmd --reload >/dev/null
+    log "Firewall OK: http(80/tcp)"
+  fi
+fi
+
 # 외부 공유 네트워크: 없을 때만 생성, 기존 네트워크 재사용.
 for net in db-network web-network; do
   if ! docker network inspect "$net" >/dev/null 2>&1; then
@@ -179,6 +188,10 @@ make_secret() {
 }
 WAS_SECRET_CHANGED=0
 HASH="$SECRET_DIR/staff_password_hash.txt"
+if [[ -e "$HASH" ]] && grep -qE '^[[:space:]]*#' "$HASH"; then
+  log "예시 주석 파일($HASH)을 감지하여 새로 생성합니다."
+  rm -f -- "$HASH"
+fi
 if [[ ! -e "$HASH" ]]; then
   [[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
   read -rs -p '직원 계정 비밀번호 입력: ' STAFF_PASSWORD; echo
@@ -190,10 +203,13 @@ else
   make_secret "$HASH" ''
 fi
 SESSION_KEY_FILE="$SECRET_DIR/session_secret_key.txt"
-if [[ -e "$SESSION_KEY_FILE" ]] && [[ "$(tr -d '\r\n' < "$SESSION_KEY_FILE" | wc -c)" -lt 32 ]]; then
-  log "기존 session_secret_key.txt 길이가 32자 미만이라 재생성합니다."
-  rm -f -- "$SESSION_KEY_FILE"
-  WAS_SECRET_CHANGED=1
+if [[ -e "$SESSION_KEY_FILE" ]]; then
+  session_char_len="$(tr -d '[:space:]' < "$SESSION_KEY_FILE" | wc -m)"
+  if grep -qE '^[[:space:]]*#' "$SESSION_KEY_FILE" || [[ "$session_char_len" -lt 32 ]]; then
+    log "기존 session_secret_key.txt가 예시 주석이거나 32자 미만이라 재생성합니다."
+    rm -f -- "$SESSION_KEY_FILE"
+    WAS_SECRET_CHANGED=1
+  fi
 fi
 if [[ ! -e "$SESSION_KEY_FILE" ]]; then
   WAS_SECRET_CHANGED=1
