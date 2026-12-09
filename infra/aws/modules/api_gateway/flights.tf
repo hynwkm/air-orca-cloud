@@ -13,7 +13,7 @@ resource "aws_api_gateway_method" "search_flights" {
   http_method   = "GET"
   authorization = "NONE"
 
-  request_validator_id = aws_api_gateway_request_validator.id
+  request_validator_id = aws_api_gateway_request_validator.parameters.id
 
   request_parameters = {
     "method.request.querystring.origin_code"      = true

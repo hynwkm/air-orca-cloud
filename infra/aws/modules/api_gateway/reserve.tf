@@ -41,7 +41,7 @@ resource "aws_api_gateway_method" "create_reservation" {
   authorization = "COGNITO_USER_POOLS"
   authorizer_id = aws_api_gateway_authorizer.airline_authorizer.id
 
-  request_validator_id = aws_api_gateway_request_validator.airline.id
+  request_validator_id = aws_api_gateway_request_validator.body_and_parameters.id
 
   request_models = {
     "application/json" = aws_api_gateway_model.reservation.name

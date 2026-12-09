@@ -22,7 +22,8 @@ resource "aws_api_gateway_method" "get_seat_availability" {
   request_parameters = {
     "method.request.path.flight_id" = true
   }
-  request_validator_id = aws_api_gateway_request_validator.airline.id
+
+  request_validator_id = aws_api_gateway_request_validator.parameters.id
 }
 
 resource "aws_api_gateway_integration" "get_seat_availability" {

@@ -36,8 +36,8 @@ module "edge" {
   project_name = var.project_name
 
   # API Gateway 연동 전까지 비워 둠
-  api_origin_domain = ""
-  api_origin_path   = ""
+  api_origin_domain = module.api_gateway.api_gateway_domain
+  api_origin_path   = module.api_gateway.api_gateway_stage_name
 
   # 기존 WAF 자동 연결
   waf_web_acl_arn = module.waf.web_acl_arn
@@ -46,4 +46,68 @@ module "edge" {
   force_destroy_bucket = false
 
   # 기존 Edge의 나머지 필수 변수 추가 필요
+}
+
+
+module "api_gateway" {
+  source                                  = "./modules/api_gateway"
+  environment                             = var.environment
+  get_seat_availability_lambda_invoke_arn = module.lambdas.get_seat_availability_lambda_arn
+  handle_payment_lambda_invoke_arn        = module.lambdas.handle_payment_invoke_arn
+  create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_arn
+  search_flights_lambda_invoke_arn        = module.lambdas.search_flights_lambda_arn
+  aws_cognito_user_pool_user_arn          = module.edge.user_pool_arn
+
+}
+
+module "lambdas" {
+  source  = "./modules/lambda"
+  runtime = var.lambda_runtime
+
+  environment          = var.environment
+  common_layer_package = "${path.root}/../../build/common-layer.zip"
+
+  private_subnet_ids        = module.vpc.private_app_subnet_ids
+  lambda_security_group_ids = [module.security_groups.lambda_sg_id]
+
+  elasticache_cache_arn = module.elasticache.cache_arn
+  elasticache_user_arn  = module.elasticache.user_arn
+  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
+
+  reservation_queue_arn = module.sqs.reservation_queue_arn
+
+  functions = {
+    search_flights = {
+      handler                        = "com.airorca.SearchFlightsHandler::handleRequest"
+      deployment_package             = "${path.root}/../../build/search-flights.jar"
+      reserved_concurrent_executions = 5
+    }
+
+    get_seat_availability = {
+      handler            = "com.airorca.GetSeatAvailabilityHandler::handleRequest"
+      deployment_package = "${path.root}/../../build/get-seat-availability.jar"
+    }
+
+    create_reservation = {
+      handler            = "com.airorca.CreateReservationHandler::handleRequest"
+      deployment_package = "${path.root}/../../build/create-reservation.jar"
+    }
+
+    process_reservation = {
+      handler            = "com.airorca.ProcessReservationHandler::handleRequest"
+      deployment_package = "${path.root}/../../build/process-reservation.jar"
+      timeout            = 30
+    }
+
+    handle_payment = {
+      handler            = "com.airorca.HandlePaymentHandler::handleRequest"
+      deployment_package = "${path.root}/../../build/handle-payment.jar"
+      timeout            = 30
+    }
+  }
+}
+
+module "SQS" {
+  source = "./modules/sqs"
+
 }
