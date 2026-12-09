@@ -36,8 +36,8 @@ module "edge" {
   project_name = var.project_name
 
   # API Gateway 연동 전까지 비워 둠
-  api_origin_domain = ""
-  api_origin_path   = ""
+  api_origin_domain = module.api_gateway.api_gateway_domain
+  api_origin_path   = module.api_gateway.api_gateway_stage_name
 
   # 기존 WAF 자동 연결
   waf_web_acl_arn = module.waf.web_acl_arn
@@ -46,6 +46,18 @@ module "edge" {
   force_destroy_bucket = false
 
   # 기존 Edge의 나머지 필수 변수 추가 필요
+}
+
+
+module "api_gateway" {
+  source                                  = "./modules/api_gateway"
+  environment                             = var.environment
+  get_seat_availability_lambda_invoke_arn = module.lambdas.get_seat_availability_lambda_arn
+  handle_payment_lambda_invoke_arn        = module.lambdas.handle_payment_invoke_arn
+  create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_arn
+  search_flights_lambda_invoke_arn        = module.lambdas.search_flights_lambda_arn
+  aws_cognito_user_pool_user_arn          = module.edge.user_pool_arn
+
 }
 
 module "lambdas" {

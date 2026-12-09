@@ -90,7 +90,7 @@ resource "aws_cloudfront_distribution" "edge" {
       # 원본을 구분하는 내부 식별 이름.
       origin_id = "reservation-api"
       # API 원본에 요청할 때 앞에 붙일 stage 경로.
-      origin_path = var.api_origin_path == "" ? null : var.api_origin_path
+      origin_path = trimspace(var.api_origin_path) == "" ? "" : "/${trim(trimspace(var.api_origin_path), "/")}"
       # API 같은 HTTP 기반 원본과의 통신 규칙을 정한다.
       custom_origin_config {
         # HTTP 통신 포트 번호.

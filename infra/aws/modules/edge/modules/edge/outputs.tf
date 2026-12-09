@@ -35,6 +35,11 @@ output "user_pool_id" {
   value = module.cognito.user_pool_id
 }
 
+output "user_pool_arn" {
+  value = module.cognito.user_pool_arn
+}
+
+
 # Cognito 앱 클라이언트 ID. 비밀 키가 아님.
 output "client_id" {
   # 부모 모듈 또는 터미널로 전달할 실제 결과값.
