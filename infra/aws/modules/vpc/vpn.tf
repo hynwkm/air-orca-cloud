@@ -65,15 +65,3 @@ resource "aws_vpc_security_group_ingress_rule" "onprem_replication" {
   description       = "On-premises MySQL replica over site-to-site VPN"
 }
 
-output "vpn_connection_id" {
-  value = var.enable_vpn ? aws_vpn_connection.onprem[0].id : null
-}
-
-output "vpn_gateway_id" {
-  value = var.enable_vpn ? aws_vpn_gateway.main[0].id : null
-}
-
-# 터널 외부 IP만 출력한다. 사전 공유 키와 VPN 장비 설정은 일반 출력에 포함하지 않는다.
-output "vpn_tunnel_public_ips" {
-  value = var.enable_vpn ? [aws_vpn_connection.onprem[0].tunnel1_address, aws_vpn_connection.onprem[0].tunnel2_address] : []
-}

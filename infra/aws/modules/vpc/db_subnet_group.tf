@@ -9,6 +9,3 @@ resource "aws_db_subnet_group" "main" {
   }
 }
 
-output "db_subnet_group_name" {
-  value = var.create_db_subnet_group ? aws_db_subnet_group.main[0].name : null
-}

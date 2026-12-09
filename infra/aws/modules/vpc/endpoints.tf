@@ -13,7 +13,3 @@ resource "aws_vpc_endpoint" "interface" {
   }
 }
 
-output "interface_endpoint_ids" {
-  description = "AWS API private interface endpoint IDs"
-  value       = { for k, v in aws_vpc_endpoint.interface : k => v.id }
-}
