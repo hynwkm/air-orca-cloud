@@ -24,8 +24,9 @@ module "waf" {
 
 # Edge 모듈 호출
 module "edge" {
-  source = "./modules/edge"
-
+  source         = "./modules/edge"
+  domain_name    = var.domain_name
+  hosted_zone_id = var.hosted_zone_id
   providers = {
     aws          = aws
     aws.virginia = aws.use1
