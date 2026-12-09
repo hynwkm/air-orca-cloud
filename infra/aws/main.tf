@@ -51,7 +51,7 @@ module "lambdas" {
   source  = "./modules/lambdas"
   runtime = var.lambda_runtime
 
-  private_subnet_ids        = module.vpc.private_subnet_ids
+  private_subnet_ids        = module.vpc.private_app_subnet_ids
   lambda_security_group_ids = [module.security_groups.lambda_sg_id]
 
   elasticache_cache_arn = module.elasticache.cache_arn
@@ -80,11 +80,13 @@ module "lambdas" {
     process_reservation = {
       handler            = "com.airorca.ProcessReservationHandler::handleRequest"
       deployment_package = "${path.root}/../../build/process-reservation.jar"
+      timeout            = 30
     }
 
     handle_payment = {
       handler            = "com.airorca.HandlePaymentHandler::handleRequest"
       deployment_package = "${path.root}/../../build/handle-payment.jar"
+      timeout            = 30
     }
   }
 }

@@ -14,29 +14,50 @@ resource "aws_lambda_function" "lambda" {
 
   for_each = var.functions
 
+  layers = [aws_lambda_layer_version.common_dependencies]
+
   function_name = "airline-${replace(each.key, "_", "-")}"
+  role          = local.lambda_role_arns[each.key]
+  handler       = each.value.handler
+  runtime       = var.runtime
+  timeout       = each.value.timeout
 
   filename         = each.value.deployment_package
   source_code_hash = filebase64sha256(each.value.deployment_package)
 
-  role                           = local.lambda_role_arns[each.key]
-  handler                        = each.value.handler
-  runtime                        = var.runtime
   reserved_concurrent_executions = each.value.reserved_concurrent_executions
 
   vpc_config {
     subnet_ids         = var.private_subnet_ids
     security_group_ids = var.lambda_security_group_ids
   }
+
+  logging_config {
+    log_format = "JSON"
+    log_group  = aws_cloudwatch_log_group.lambda[each.key].name
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.lambda
+  ]
 }
 
-# logging configs
+resource "aws_lambda_event_source_mapping" "process_reservation" {
+  event_source_arn = var.reservation_queue_arn
+  function_name    = aws_lambda_function.lambda["process_reservation"].arn
 
-# error handling for retries
+  batch_size = 1
 
-# container image function
+  enabled = true
+}
 
-# common dependencies layer
+resource "aws_lambda_layer_version" "common_dependencies" {
+  layer_name          = "airline-common-dependencies"
+  filename            = var.common_layer_package
+  source_code_hash    = filebase64sha256(var.common_layer_package)
+  compatible_runtimes = [var.runtime]
+
+}
 
 # function usingthe layer
 
