@@ -124,8 +124,8 @@ terraform apply edge-destroy.tfplan
 
 수정본은 기존 소스 및 웹 기능을 유지하면서 ACM CNAME 충돌 설정과 설명 주석을 수정했습니다. 생성 환경에 Terraform CLI 및 AWS 인증 정보가 없으므로 실제 init/validate/plan/apply는 실행하지 못했습니다. 본인 환경에서 검증 후 적용하세요.
 
-- CloudFront: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_distribution
-- OAC: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html
-- Cognito Managed Login branding: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_managed_login_branding
-- Cognito App Client: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool_client
-- ACM DNS 검증: https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/acm_certificate_validation
+- CloudFront: <https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_distribution>
+- OAC: <https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html>
+- Cognito Managed Login branding: <https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_managed_login_branding>
+- Cognito App Client: <https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cognito_user_pool_client>
+- ACM DNS 검증: <https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/acm_certificate_validation>
