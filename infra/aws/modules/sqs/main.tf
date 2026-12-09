@@ -4,6 +4,8 @@ resource "aws_sqs_queue" "reservation_queue" {
   deduplication_scope   = "messageGroup"
   fifo_throughput_limit = "perMessageGroupId"
 
+  sqs_managed_sse_enabled = true
+
   # 6 times the configured Lambda timeout
   visibility_timeout_seconds = 180
 
@@ -14,8 +16,9 @@ resource "aws_sqs_queue" "reservation_queue" {
 }
 
 resource "aws_sqs_queue" "reservation_dlq" {
-  name       = "airline-reservation-dlq.fifo"
-  fifo_queue = true
+  name                    = "airline-reservation-dlq.fifo"
+  fifo_queue              = true
+  sqs_managed_sse_enabled = true
 }
 
 resource "aws_sqs_queue_redrive_allow_policy" "reservation_dlq_redrive_allow_policy" {

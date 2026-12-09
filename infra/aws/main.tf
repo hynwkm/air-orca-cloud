@@ -49,8 +49,11 @@ module "edge" {
 }
 
 module "lambdas" {
-  source  = "./modules/lambdas"
+  source  = "./modules/lambda"
   runtime = var.lambda_runtime
+
+  environment          = var.environment
+  common_layer_package = "${path.root}/../../build/common-layer.zip"
 
   private_subnet_ids        = module.vpc.private_app_subnet_ids
   lambda_security_group_ids = [module.security_groups.lambda_sg_id]
