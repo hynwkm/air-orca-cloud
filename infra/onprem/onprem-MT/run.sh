@@ -198,9 +198,15 @@ preflight_check() {
 	fi
 	detect_compose
 
+	# .env가 없으면 .env.example에서 자동 생성 (기존 .env는 유지해 멱등성 보장)
 	if [[ ! -f "$ENV_FILE" ]]; then
-		error ".env 파일이 없습니다. 먼저 './run.sh init'을 실행해 설정을 완료하세요."
-		exit 1
+		if [[ ! -f "$ENV_EXAMPLE" ]]; then
+			error ".env 및 .env.example 파일이 없습니다."
+			exit 1
+		fi
+		(umask 077 && cp "$ENV_EXAMPLE" "$ENV_FILE")
+		chmod 600 "$ENV_FILE"
+		success ".env.example을 복사하여 .env 파일을 자동 생성했습니다 (권한 600)."
 	fi
 
 	sync_db_auditor_password
@@ -210,8 +216,9 @@ preflight_check() {
 	db_pw="$(get_env_val MONITORING_DB_PASSWORD "")"
 	db_net="$(get_env_val DB_DOCKER_NETWORK "db-network")"
 
+	# 기본 비밀번호인 경우 SIGPIPE 없이 20자리 랜덤 비밀번호 자동 생성
 	if [[ -z "$admin_pw" || "$admin_pw" == "change-me-strong-password" ]]; then
-		admin_pw="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20)"
+		admin_pw="$(head -c 1024 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-20)"
 		set_env_val "GRAFANA_ADMIN_PASSWORD" "'${admin_pw}'"
 		success "GRAFANA_ADMIN_PASSWORD가 기본값이라 자동 생성했습니다 (admin / ${admin_pw})."
 	fi
@@ -240,6 +247,18 @@ preflight_check() {
 # 3. 스택 시작
 cmd_up() {
 	preflight_check
+
+	# 방화벽(firewalld) 활성 시 관리용 HTTPS 포트(기본 8443/tcp) 멱등적 허용
+	local port
+	port="$(get_env_val NGINX_HTTPS_PORT "8443")"
+	if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
+		if ! firewall-cmd --quiet --query-port="${port}/tcp"; then
+			info "방화벽에 ${port}/tcp 포트를 허용합니다..."
+			firewall-cmd --permanent --add-port="${port}/tcp" >/dev/null
+			firewall-cmd --reload >/dev/null
+		fi
+	fi
+
 	info "Air Orca 온프레미스 모니터링 스택(7개 컨테이너)을 시작합니다..."
 	"${COMPOSE_CMD[@]}" up -d
 	echo
