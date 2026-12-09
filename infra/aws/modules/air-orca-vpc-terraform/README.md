@@ -4,15 +4,15 @@
 
 ## 1. 기본 생성 리소스
 
-| 항목 | 설정 |
-|---|---|
-| VPC | 10.0.0.0/16, 서울 리전, DNS 활성화 |
-| Private WAS A/C | 10.0.10.0/24, 10.0.20.0/24 |
-| Private DB A/C | 10.0.30.0/24, 10.0.40.0/24 |
-| Route table / association | 각각 4개, 기본 local 경로 |
-| SG | Lambda, RDS Proxy, Aurora, Endpoint |
-| SG rules | 6개, TCP 3306 및 443, SG 참조 |
-| Public Subnet / IGW / NAT / EIP | 생성하지 않음 |
+| 항목                              | 설정                                  |
+|---------------------------------|-------------------------------------|
+| VPC                             | 10.0.0.0/16, 서울 리전, DNS 활성화         |
+| Private WAS A/C                 | 10.0.10.0/24, 10.0.20.0/24          |
+| Private DB A/C                  | 10.0.30.0/24, 10.0.40.0/24          |
+| Route table / association       | 각각 4개, 기본 local 경로                  |
+| SG                              | Lambda, RDS Proxy, Aurora, Endpoint |
+| SG rules                        | 6개, TCP 3306 및 443, SG 참조           |
+| Public Subnet / IGW / NAT / EIP | 생성하지 않음                             |
 
 그림의 AZ A/B는 논리적으로 두 AZ를 나타낸 것으로 보고 기존 실제 AZ ap-northeast-2a/2c를 유지한다. AZ 이름과 CIDR을 변경하면 기존 서브넷 교체가 발생할 수 있다. 그림에서 AWS CIDR은 제공되지 않아 기존 값 유지. 기본 plan은 신규 환경 기준 23개 리소스(선택 기능 제외)이며 AWS가 자동 생성하는 기본 리소스는 제외한다.
 
