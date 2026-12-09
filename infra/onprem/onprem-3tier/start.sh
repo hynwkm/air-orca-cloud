@@ -10,7 +10,8 @@ WAS_DIR="$ROOT/onprem-was"
 WEB_DIR="$ROOT/onprem-web"
 RAID=/srv/mysql-data
 WAS_IMAGE=airorca-was:1.0
-WEB_URL="${WEB_URL:-http://172.16.10.100}"
+WEB_URL="${WEB_URL:-http://staff.air-orca.internal}"
+WEB_IP="${WEB_IP:-172.16.10.100}"
 PREPARE=0
 STAGE=preflight
 TEMP_FILE=''
@@ -102,7 +103,7 @@ DB_PW_REGEX='^[a-zA-Z0-9_@#%+=.,:!-]{16,128}$'
 for name in mysql_root db_auditor db_monitor web_reader; do
 	sec_file="$DB_DIR/secrets/${name}_password.txt"
 	if [[ ! -s "$sec_file" ]]; then
-		tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24 >"$sec_file"
+		head -c 1024 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-24 >"$sec_file"
 		log "Generated DB secret: ${name}_password.txt"
 	fi
 	pw_val="$(tr -d '\r\n' <"$sec_file")"
@@ -113,11 +114,11 @@ done
 STAGE=networks
 # 방화벽(firewalld) 활성 시 직원용 웹 포트(http/80) 멱등적 허용
 if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld; then
-  if ! firewall-cmd --quiet --query-service=http; then
-    firewall-cmd --permanent --add-service=http >/dev/null
-    firewall-cmd --reload >/dev/null
-    log "Firewall OK: http(80/tcp)"
-  fi
+	if ! firewall-cmd --quiet --query-service=http; then
+		firewall-cmd --permanent --add-service=http >/dev/null
+		firewall-cmd --reload >/dev/null
+		log "Firewall OK: http(80/tcp)"
+	fi
 fi
 
 # 외부 공유 네트워크: 없을 때만 생성, 기존 네트워크 재사용.
@@ -192,8 +193,8 @@ make_secret() {
 WAS_SECRET_CHANGED=0
 HASH="$SECRET_DIR/staff_password_hash.txt"
 if [[ -e "$HASH" ]] && grep -qE '^[[:space:]]*#' "$HASH"; then
-  log "예시 주석 파일($HASH)을 감지하여 새로 생성합니다."
-  rm -f -- "$HASH"
+	log "예시 주석 파일($HASH)을 감지하여 새로 생성합니다."
+	rm -f -- "$HASH"
 fi
 if [[ ! -e "$HASH" ]]; then
 	[[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
@@ -273,9 +274,11 @@ log 'WAS /health OK'
 # /api/session은 미인증 호출 시 WAS가 401 JSON을 반환해야 정상.
 start_tier web 120
 STAGE=web-readiness
-curl --noproxy '*' -fsS --max-time 10 "${WEB_URL%/}/" >/dev/null
-status=$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' "${WEB_URL%/}/api/session")
+curl --noproxy '*' --resolve "staff.air-orca.internal:80:${WEB_IP}" -fsS --max-time 10 "${WEB_URL%/}/" >/dev/null
+status=$(curl --noproxy '*' --resolve "staff.air-orca.internal:80:${WEB_IP}" -sS --max-time 10 -o /dev/null -w '%{http_code}' "${WEB_URL%/}/api/session")
 [[ "$status" == 401 ]] || fail "WEB → WAS /api/session HTTP $status (기대: 401)"
+ip_status=$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' "http://${WEB_IP}/")
+[[ "$ip_status" == 403 ]] || fail "IP 직접 접속 차단 실패: http://${WEB_IP}/ HTTP $ip_status (기대: 403)"
 log 'WEB HTTP / Reverse Proxy OK'
 
 STAGE=summary
