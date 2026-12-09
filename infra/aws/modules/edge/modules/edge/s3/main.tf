@@ -2,6 +2,11 @@
 # 정적 웹 파일 저장소: 공개 웹사이트 호스팅이 아닌 S3 REST 원본 사용.
 # 웹페이지 파일을 담을 S3 버킷을 만든다.
 resource "aws_s3_bucket" "frontend" {
+  #checkov:skip=CKV_AWS_144: 리전 간 복제는 프로젝트 범위에서 제외
+  #checkov:skip=CKV2_AWS_61: 수명 주기 정책은 프로젝트 범위에서 제외
+  #checkov:skip=CKV2_AWS_62: 정적 웹 버킷의 이벤트 알림 미사용
+  #checkov:skip=CKV_AWS_145: KMS 암호화는 프로젝트 범위에서 제외
+  #checkov:skip=CKV_AWS_18: S3 접근 로그는 프로젝트 범위에서 제외
   # 설정을 적용하거나 파일을 올릴 S3 버킷 이름/ID.
   bucket = var.bucket_name
   # 버킷 삭제 시 남은 객체까지 강제로 삭제할지 결정.
