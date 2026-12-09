@@ -1,10 +1,10 @@
-# WAS Docker Compose 
+# WAS Docker Compose
+name: air-orca-onprem-was
 
 services:
   was:
-    # WAS 이미지 및 빌드 경로 (--prepare 시 자동 빌드)
+    # WAS 이미지 (start.sh에서 onprem-was/Dockerfile로 자동 빌드)
     image: airorca-was:1.0
-    build: .
 
     # 컨테이너 이름
     container_name: airorca-was

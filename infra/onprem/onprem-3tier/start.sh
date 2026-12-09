@@ -120,7 +120,7 @@ done
 STAGE=images
 if (( PREPARE )); then
   dc db pull
-  dc was build was
+  docker build -t "$WAS_IMAGE" "$WAS_DIR"
   dc web pull
 else
   # 최초 실행 시 누락된 이미지가 있으면 --prepare 없이도 자동으로 pull/build 수행
@@ -137,7 +137,7 @@ else
     if (( missing )); then
       log "$tier 누락 이미지 자동 준비 중..."
       if [[ "$tier" == "was" ]]; then
-        dc was build was
+        docker build -t "$WAS_IMAGE" "$WAS_DIR"
       else
         dc "$tier" pull
       fi
