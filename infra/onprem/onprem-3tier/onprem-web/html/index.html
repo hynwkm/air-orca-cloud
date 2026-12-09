@@ -1,70 +1,266 @@
-# airorca 직원용 조회 전용 웹사이트
+
 <!doctype html>
+<!-- Air Orca 직원용 조회 전용 웹사이트 -->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Air Orca 임직원 전용 비상 예약 조회 시스템입니다.">
   <meta name="color-scheme" content="light">
+
   <title>Air Orca | 임직원 예약 조회</title>
+
   <link rel="stylesheet" href="/css/style.css">
-  <script src="/js/app.js" defer></script>
 </head>
+
 <body>
-  <div class="top"><div class="wrap utility">
-    <span>임직원 전용</span><span class="sep" aria-hidden="true"></span><span>한국어 · KRW</span>
-    <div id="userbar" class="user" hidden><span class="sep" aria-hidden="true"></span><span id="username"></span><button id="logout" class="link" type="button">로그아웃</button></div>
-  </div></div>
+
+  <!-- 상단 임직원 메뉴 -->
+  <div class="top">
+    <div class="wrap utility">
+      <span>임직원 전용</span>
+      <span class="sep" aria-hidden="true"></span>
+      <span>한국어 · KRW</span>
+
+      <div id="userbar" class="user" hidden>
+        <span class="sep" aria-hidden="true"></span>
+        <span id="username"></span>
+
+        <button id="logout" class="link" type="button">
+          로그아웃
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Air Orca 브랜드 헤더 -->
   <header class="wrap header">
-    <div class="brand"><span>Air Orca<small>FLY BEYOND</small></span></div>
-    <div class="nav"><span id="nav-title">임직원 로그인</span><span class="portal-label">EMPLOYEE PORTAL</span></div>
+    <div class="brand">
+      <span>Air Orca<small>FLY BEYOND</small></span>
+    </div>
+
+    <div class="nav">
+      <span id="nav-title">임직원 로그인</span>
+      <span class="portal-label">EMPLOYEE PORTAL</span>
+    </div>
   </header>
+
+  <!-- 메인 배너 -->
   <section class="hero" aria-labelledby="hero-title">
     <div class="wrap hero-content">
       <span class="eyebrow">AIR ORCA · EMPLOYEE PORTAL</span>
-      <h1 id="hero-title">안정적인 업무의 시작,<br>Air Orca 임직원 포털</h1>
-      <p>사내 비상 예약 조회 시스템에서 승객과 여정 정보를 확인하세요.</p>
+
+      <h1 id="hero-title">
+        안정적인 업무의 시작,<br>
+        Air Orca 임직원 포털
+      </h1>
+
+      <p>
+        사내 비상 예약 조회 시스템에서 승객과 여정 정보를 확인하세요.
+      </p>
     </div>
   </section>
+
+  <!-- 메인 콘텐츠 -->
   <main class="wrap booking">
-    <section id="login-view" class="login-wrap panel" aria-labelledby="login-title">
+
+    <!-- 직원 로그인 화면 -->
+    <section id="login-view"
+             class="login-wrap panel"
+             aria-labelledby="login-title">
+
       <div class="panel-tab">임직원 로그인</div>
+
       <div class="pane login-layout">
+
+        <!-- 로그인 안내 -->
         <div class="login-copy">
           <span class="kicker">STAFF ACCESS</span>
+
           <h2 id="login-title">임직원 로그인</h2>
-          <p class="intro">발급받은 사내 계정으로 로그인해 주세요.</p>
-          <div class="info-note"><strong>사내 업무 전용</strong><p>예약번호를 통해 예약 내역을 확인하는 읽기 전용 서비스입니다. 인가된 임직원만 이용할 수 있습니다.</p></div>
+
+          <p class="intro">
+            발급받은 사내 계정으로 로그인해 주세요.
+          </p>
+
+          <div class="info-note">
+            <strong>사내 업무 전용</strong>
+            <p>
+              예약번호를 통해 예약 내역을 확인하는 읽기 전용 서비스입니다.
+              인가된 임직원만 이용할 수 있습니다.
+            </p>
+          </div>
         </div>
+
+        <!-- 직원 인증 입력 폼 -->
         <form id="login" novalidate>
-          <div class="field"><label for="staff-id">임직원 아이디</label><input id="staff-id" placeholder="발급받은 아이디" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="128" required></div>
-          <div class="field"><label for="staff-pw">비밀번호</label><input id="staff-pw" type="password" placeholder="비밀번호 입력" autocomplete="current-password" maxlength="256" required></div>
-          <p id="login-error" class="err" role="alert"></p>
-          <button id="login-button" class="primary full" type="submit" disabled>로그인</button>
+
+          <div class="field">
+            <label for="staff-id">임직원 아이디</label>
+
+            <input id="staff-id"
+                   placeholder="발급받은 아이디"
+                   autocomplete="username"
+                   autocapitalize="none"
+                   spellcheck="false"
+                   maxlength="128"
+                   required>
+          </div>
+
+          <div class="field">
+            <label for="staff-pw">비밀번호</label>
+
+            <input id="staff-pw"
+                   type="password"
+                   placeholder="비밀번호 입력"
+                   autocomplete="current-password"
+                   maxlength="256"
+                   required>
+          </div>
+
+          <!-- 로그인 오류 메시지 -->
+          <p id="login-error"
+             class="err"
+             role="alert"></p>
+
+          <button id="login-button"
+                  class="primary full"
+                  type="submit"
+                  disabled>
+            로그인
+          </button>
+
         </form>
       </div>
-      <noscript><p class="noscript">이 서비스를 이용하려면 JavaScript를 활성화해 주세요.</p></noscript>
+
+      <!-- JavaScript 비활성화 안내 -->
+      <noscript>
+        <p class="noscript">
+          이 서비스를 이용하려면 JavaScript를 활성화해 주세요.
+        </p>
+      </noscript>
+
     </section>
-    <section id="lookup-view" hidden aria-labelledby="lookup-title">
+
+    <!-- 로그인 성공 이후 예약 조회 화면 -->
+    <section id="lookup-view"
+             hidden
+             aria-labelledby="lookup-title">
+
+      <!-- 예약번호 조회 패널 -->
       <section class="panel lookup-panel">
+
         <div class="panel-tab">직원 예약 조회</div>
+
         <div class="pane">
-          <div class="heading"><div><span class="kicker">RESERVATION LOOKUP</span><h2 id="lookup-title">직원 예약 조회</h2><p class="intro">예약번호로 승객과 여정, 좌석 배정 내역을 확인하세요.</p></div><span class="badge">읽기 전용</span></div>
+
+          <div class="heading">
+            <div>
+              <span class="kicker">RESERVATION LOOKUP</span>
+
+              <h2 id="lookup-title">직원 예약 조회</h2>
+
+              <p class="intro">
+                예약번호로 승객과 여정, 좌석 배정 내역을 확인하세요.
+              </p>
+            </div>
+
+            <span class="badge">읽기 전용</span>
+          </div>
+
+          <!-- PNR 조회 입력 폼 -->
           <form id="search" novalidate>
-            <label for="pnr" class="search-label">예약번호 (PNR)</label>
-            <div class="search-row"><input id="pnr" placeholder="6자리 영문 / 숫자" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="search-note" required><button id="search-button" class="primary" type="submit">예약 조회</button></div>
+
+            <label for="pnr" class="search-label">
+              예약번호 (PNR)
+            </label>
+
+            <div class="search-row">
+
+              <input id="pnr"
+                     placeholder="6자리 영문 / 숫자"
+                     maxlength="6"
+                     autocomplete="off"
+                     autocapitalize="characters"
+                     spellcheck="false"
+                     aria-describedby="search-note"
+                     required>
+
+              <button id="search-button"
+                      class="primary"
+                      type="submit">
+                예약 조회
+              </button>
+
+            </div>
           </form>
-          <p class="hint search-note" id="search-note">예약번호를 직접 입력해 주세요.</p>
+
+          <p class="hint search-note" id="search-note">
+            예약번호를 직접 입력해 주세요.
+          </p>
+
         </div>
       </section>
+
+      <!-- 복제 데이터 최신성 표시 -->
       <section class="box freshness" aria-label="데이터 최신성">
-        <div class="card-head"><h2>데이터 최신성</h2><span id="heartbeat-status" class="status neutral">확인 전</span></div>
-        <p id="heartbeat-time" class="hint">복제 신호 확인 전</p><p id="heartbeat-note" class="hint"></p>
+
+        <div class="card-head">
+
+          <h2>데이터 최신성</h2>
+
+          <span id="heartbeat-status" class="status neutral">
+            확인 전
+          </span>
+
+        </div>
+
+        <p id="heartbeat-time" class="hint">
+          복제 신호 확인 전
+        </p>
+
+        <p id="heartbeat-note" class="hint"></p>
+
       </section>
-      <p id="feedback" class="feedback" role="status"></p>
+
+      <!-- 예약 조회 결과 및 오류 안내 -->
+      <p id="feedback"
+         class="feedback"
+         role="status"></p>
+
+      <!-- 실제 WAS 예약 조회 결과 출력 -->
       <div id="results" aria-live="polite"></div>
+
     </section>
-    <div class="support-note"><strong>임직원 비상 조회 서비스</strong><p>예약 변경 및 취소는 이 화면에서 처리할 수 없습니다. 복제 신호 기준 시각 이후의 변경 사항은 추가 확인이 필요합니다.</p></div>
+
+    <!-- 사내 비상 조회 서비스 안내 -->
+    <div class="support-note">
+      <strong>임직원 비상 조회 서비스</strong>
+
+      <p>
+        예약 변경 및 취소는 이 화면에서 처리할 수 없습니다.
+        복제 신호 기준 시각 이후의 변경 사항은 추가 확인이 필요합니다.
+      </p>
+    </div>
+
   </main>
-  <footer class="footer"><div class="wrap"><strong>Air Orca</strong><p>항공사 예약 시스템 구축 프로젝트 · 임직원 전용</p><p>실제 항공사 또는 상용 예약 서비스가 아닙니다. © Air Orca PROJECT</p></div></footer>
+
+  <!-- 하단 Footer -->
+  <footer class="footer">
+    <div class="wrap">
+      <strong>Air Orca</strong>
+
+      <p>항공사 예약 시스템 구축 프로젝트 · 임직원 전용</p>
+
+      <p>
+        실제 항공사 또는 상용 예약 서비스가 아닙니다.
+        © Air Orca PROJECT
+      </p>
+    </div>
+  </footer>
+
+  <!-- WAS API 연동 및 화면 제어 JavaScript -->
+  <script src="/js/app.js"></script>
+
 </body>
 </html>
