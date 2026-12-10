@@ -6,10 +6,10 @@ set -Eeuo pipefail
 # ==========================================
 
 # 1. Docker Secrets에서 비밀번호 읽기
-ROOT_PASSWORD="$(cat /run/secrets/mysql_root_password)"
-AUDITOR_PASSWORD="$(cat /run/secrets/db_auditor_password)"
-WEB_PASSWORD="$(cat /run/secrets/web_reader_password)"
-MONITOR_PASSWORD="$(cat /run/secrets/db_monitor_password)"
+ROOT_PASSWORD="$(cat /run/.secrets/mysql_root_password)"
+AUDITOR_PASSWORD="$(cat /run/.secrets/db_auditor_password)"
+WEB_PASSWORD="$(cat /run/.secrets/web_reader_password)"
+MONITOR_PASSWORD="$(cat /run/.secrets/db_monitor_password)"
 
 DATABASE_NAME="${MYSQL_DATABASE:?MYSQL_DATABASE is not set}"
 

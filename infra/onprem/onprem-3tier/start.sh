@@ -74,16 +74,17 @@ dc() {
 	(cd "$dir" && docker compose -f compose.yml "$@")
 }
 
+
 # 필수 .env 파일이 없으면 .env.example에서 자동 생성 (기존 ./env 파일이 있으면 .env로 복사)
 if [[ ! -f "$DB_DIR/.env" && -f "$DB_DIR/.env.example" ]]; then
-	cp "$DB_DIR/.env.example" "$DB_DIR/.env"
+	mv "$DB_DIR/.env.example" "$DB_DIR/.env"
 	log "Created $DB_DIR/.env from .env.example"
 fi
 if [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/env" ]]; then
-	cp "$WAS_DIR/env" "$WAS_DIR/.env"
+	mv "$WAS_DIR/env" "$WAS_DIR/.env"
 	log "Copied $WAS_DIR/env to $WAS_DIR/.env"
 elif [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/.env.example" ]]; then
-	cp "$WAS_DIR/.env.example" "$WAS_DIR/.env"
+	mv "$WAS_DIR/.env.example" "$WAS_DIR/.env"
 	log "Created $WAS_DIR/.env from .env.example"
 fi
 [[ -f "$WAS_DIR/.env" ]] || fail "$WAS_DIR/.env 누락 (onprem-was/.env.example을 .env로 복사하세요)"
@@ -98,10 +99,10 @@ done
 [[ ! -f "$DB_DIR/mysql/init/01-create-user.sh" ]] || chmod +x "$DB_DIR/mysql/init/01-create-user.sh"
 
 # DB Secrets 준비: 없으면 24자리 영문/숫자로 자동 생성, 예시/미초기화 상태의 형식 오류 파일은 재생성
-install -d -m 700 "$DB_DIR/secrets"
+install -d -m 700 "$DB_DIR/.secrets"
 DB_PW_REGEX='^[a-zA-Z0-9_@#%+=.,:!-]{16,128}$'
 for name in mysql_root db_auditor db_monitor web_reader; do
-	sec_file="$DB_DIR/secrets/${name}_password.txt"
+	sec_file="$DB_DIR/.secrets/${name}_password.txt"
 	if [[ ! -s "$sec_file" ]]; then
 		head -c 1024 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-24 >"$sec_file"
 		log "Generated DB secret: ${name}_password.txt"
@@ -178,7 +179,7 @@ docker image inspect "$WAS_IMAGE" >/dev/null || fail "$WAS_IMAGE 누락"
 
 STAGE=secrets
 # WAS는 UID/GID 10001 사용. 기존 해시/세션 키를 유지하되 길이 미달 시 재생성한다.
-SECRET_DIR="$WAS_DIR/secrets"
+SECRET_DIR="$WAS_DIR/.secrets"
 install -d -m 700 "$SECRET_DIR"
 # 신규 직원 비밀번호는 터미널에서 입력 (시연 계정이면 기존 지정값 입력).
 # 평문을 스크립트나 Docker 명령 인수에 저장하지 않는다.
@@ -207,12 +208,18 @@ if [[ -e "$HASH" ]] && grep -qE '^[[:space:]]*#' "$HASH"; then
 fi
 if [[ ! -e "$HASH" ]]; then
 	[[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
-	read -rs -p '직원 계정 비밀번호 입력: ' STAFF_PASSWORD
+	read -rs -p '직원 계정 비밀번호 입력(영문/숫자): ' STAFF_PASSWORD
 	echo
-	[[ -n "$STAFF_PASSWORD" ]] || fail '빈 비밀번호는 허용되지 않습니다.'
-	make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
-	unset STAFF_PASSWORD
-	WAS_SECRET_CHANGED=1
+	if [[ "$STAFF_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
+            break
+        fi
+
+        log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
+    done
+
+    make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
+    unset STAFF_PASSWORD
+    WAS_SECRET_CHANGED=1
 else
 	make_secret "$HASH" ''
 fi
@@ -230,12 +237,12 @@ if [[ ! -e "$SESSION_KEY_FILE" ]]; then
 fi
 make_secret "$SESSION_KEY_FILE" 'import secrets; print(secrets.token_hex(32))'
 # 공유 DB Secret은 MySQL 소유권을 유지하고 WAS 사용자 읽기 ACL만 추가.
-setfacl -m u:10001:r "$DB_DIR/secrets/web_reader_password.txt"
+setfacl -m u:10001:r "$DB_DIR/.secrets/web_reader_password.txt"
 # SELinux 활성 환경: 공유 가능한 container_file_t 라벨 적용.
 if command -v getenforce >/dev/null && [[ $(getenforce) != Disabled ]]; then
 	command -v semanage >/dev/null || fail 'policycoreutils-python-utils 설치 필요'
 	command -v restorecon >/dev/null || fail 'restorecon 명령 필요'
-	for dir in "$DB_DIR/secrets" "$SECRET_DIR"; do
+	for dir in "$DB_DIR/.secrets" "$SECRET_DIR"; do
 		# 실제 Secret 디렉터리의 절대 경로를 기준으로 fcontext 규칙 설정.
 		rule="$dir(/.*)?"
 		semanage fcontext -a -t container_file_t "$rule" 2>/dev/null || semanage fcontext -m -t container_file_t "$rule"
@@ -290,7 +297,32 @@ ip_status=$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' 
 [[ "$ip_status" == 403 ]] || fail "IP 직접 접속 차단 실패: http://${WEB_IP}/ HTTP $ip_status (기대: 403)"
 log 'WEB HTTP / Reverse Proxy OK'
 
+
 STAGE=summary
 for tier in db was web; do dc "$tier" ps; done
+
+# 모든 서비스 정상 실행 후 예시 파일 삭제
+STAGE=cleanup-examples
+
+for dir in "$DB_DIR" "$WAS_DIR"; do
+
+    # 환경변수 예시 파일 삭제
+    if [[ -f "$dir/.env.example" ]]; then
+        rm -f -- "$dir/.env.example"
+        log "Removed: $dir/.env.example"
+    fi
+
+    # Secrets 예시 디렉터리 삭제
+    if [[ -d "$dir/secrets.example" ]]; then
+        rm -rf -- "$dir/secrets.example"
+        log "Removed: $dir/secrets.example"
+    fi
+
+done
+
+log "Example cleanup completed"
+
+STAGE=complete
 log "All services ready: $WEB_URL (도메인: http://staff.air-orca.internal)"
+
 # 복제 상태 및 데이터 최신성은 별도 검증 대상이며 기동 조건이 아니다.

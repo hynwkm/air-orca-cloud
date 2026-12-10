@@ -84,9 +84,9 @@ set_env_val() {
 	chmod 600 "$ENV_FILE"
 }
 
-# 3-Tier DB Secret(../onprem-3tier/onprem-db/secrets/db_auditor_password.txt)에서 비밀번호 자동 동기화
-sync_db_auditor_password() {
-	local secret_file="$SCRIPT_DIR/../onprem-3tier/onprem-db/secrets/db_auditor_password.txt"
+# 3-Tier DB Secret(../onprem-3tier/onprem-db/.secrets/db_monitor_password.txt)에서 비밀번호 자동 동기화
+sync_db_monitor_password() {
+	local secret_file="$SCRIPT_DIR/../onprem-3tier/onprem-db/.secrets/db_monitor_password.txt"
 	if [[ -s "$secret_file" ]]; then
 		local secret_pw
 		secret_pw="$(tr -d '\r\n' <"$secret_file")"
@@ -118,7 +118,7 @@ cmd_init() {
 		info "기존 .env 파일을 사용합니다."
 	fi
 
-	sync_db_auditor_password
+	sync_db_monitor_password
 
 	local host_ip bind_ip admin_pw db_user db_pw db_addr db_name
 	host_ip="$(get_env_val MONITORING_HOST_IP "172.16.10.100")"
@@ -126,7 +126,7 @@ cmd_init() {
 	admin_pw="$(get_env_val GRAFANA_ADMIN_PASSWORD "")"
 	db_addr="$(get_env_val MONITORING_DB_ADDRESS "mysql-replica:3306")"
 	db_name="$(get_env_val MONITORING_DB_NAME "airline")"
-	db_user="$(get_env_val MONITORING_DB_USER "db_auditor")"
+	db_user="$(get_env_val MONITORING_DB_USER "db_monitor")"
 	db_pw="$(get_env_val MONITORING_DB_PASSWORD "")"
 
 	# 대화형 터미널일 경우 필수 항목 입력 유도
@@ -209,7 +209,7 @@ preflight_check() {
 		success ".env.example을 복사하여 .env 파일을 자동 생성했습니다 (권한 600)."
 	fi
 
-	sync_db_auditor_password
+	sync_db_monitor_password
 
 	local admin_pw db_pw db_net
 	admin_pw="$(get_env_val GRAFANA_ADMIN_PASSWORD "")"
