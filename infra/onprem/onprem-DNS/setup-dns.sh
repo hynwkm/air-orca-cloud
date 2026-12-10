@@ -62,6 +62,10 @@ fi
 
 # 3. .env 파일 준비 (이미 있으면 덮어쓰지 않음)
 if [ ! -f .env ]; then
+	if [ ! -f .env.example ]; then
+		echo "[오류] .env 및 .env.example 파일이 없습니다."
+		exit 1
+	fi
 	cp .env.example .env
 	echo "[생성] .env.example -> .env 복사 완료"
 else
@@ -80,4 +84,10 @@ if command -v dig >/dev/null 2>&1; then
 	echo "[테스트] 외부 도메인(google.com): $(dig @"$DNS_IP" google.com +short | head -n 1)"
 else
 	echo "[안내] dig 명령어가 없어 응답 테스트를 건너뜁니다. (설치: dnf install -y bind-utils)"
+fi
+
+# 6. 사용 완료된 예시 파일 삭제 (멱등성 보장: .env 존재 시에만 삭제)
+if [ -f .env ] && [ -f .env.example ]; then
+	rm -f -- .env.example
+	echo "[정리] .env.example 삭제 완료"
 fi

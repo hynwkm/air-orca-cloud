@@ -49,7 +49,7 @@ services:
       GF_SERVER_HTTP_ADDR: 0.0.0.0
       MONITORING_DB_ADDRESS: ${MONITORING_DB_ADDRESS:-mysql-replica:3306}
       MONITORING_DB_NAME: ${MONITORING_DB_NAME:-airline}
-      MONITORING_DB_USER: ${MONITORING_DB_USER:-db_auditor}
+      MONITORING_DB_USER: ${MONITORING_DB_USER:-db_monitor}
       MONITORING_DB_PASSWORD: ${MONITORING_DB_PASSWORD:?MONITORING_DB_PASSWORD를 .env에 설정하세요}
       AWS_REGION: ${AWS_REGION:-ap-northeast-2}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
@@ -160,7 +160,7 @@ services:
       MYSQLD_EXPORTER_PASSWORD: ${MONITORING_DB_PASSWORD:?MONITORING_DB_PASSWORD를 .env에 설정하세요}
     command:
       - "--mysqld.address=${MONITORING_DB_ADDRESS:-mysql-replica:3306}"
-      - "--mysqld.username=${MONITORING_DB_USER:-db_auditor}"
+      - "--mysqld.username=${MONITORING_DB_USER:-db_monitor}"
       - "--web.listen-address=0.0.0.0:9104"
       - "--collect.global_status"
       - "--collect.global_variables"

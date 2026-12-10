@@ -70,13 +70,13 @@ networks:
 # Docker Secrets
 secrets:
   mysql_root_password:
-    file: ./secrets/mysql_root_password.txt
+    file: ./.secrets/mysql_root_password.txt
 
   db_auditor_password:
-    file: ./secrets/db_auditor_password.txt
+    file: ./.secrets/db_auditor_password.txt
 
   web_reader_password:
-    file: ./secrets/web_reader_password.txt
+    file: ./.secrets/web_reader_password.txt
   
   db_monitor_password:
-    file: ./secrets/db_monitor_password.txt
+    file: ./.secrets/db_monitor_password.txt

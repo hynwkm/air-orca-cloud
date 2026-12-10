@@ -3,7 +3,11 @@
 
 # 환경 설정 및 민감 정보 제외
 .env
+.env.example
+
 secrets/
+.secrets/
+secrets.example/
 
 # 컨테이너 실행 설정 제외
 compose.yml
