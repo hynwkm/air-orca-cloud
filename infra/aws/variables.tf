@@ -1,4 +1,4 @@
-# 프로젝트 기본 설정
+
 variable "project_name" {
   type    = string
   default = "air-orca"

@@ -4,23 +4,13 @@
 # - 연동 대상: CloudFront 배포의 web_acl_id에 본 모듈의 web_acl_arn 출력값 연결
 # ==============================================================================
 
-terraform {
-  required_version = ">= 1.5.0"
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 5.0, < 7.0"
-    }
-  }
-}
-
 # 루트에서 전달한 WAF 이름을 사용한다. (-known-bad-inputs 접미사 포함 CloudWatch 지표명 128자 제한 준수)
-variable "name" {
+variable "project_name" {
   description = "생성할 WAFv2 Web ACL 및 기본 CloudWatch 지표 이름"
   type        = string
   default     = "air-orca-booking-waf"
   validation {
-    condition     = can(regex("^[A-Za-z0-9_-]{1,111}$", var.name)) && !contains(["All", "Default_Action"], var.name)
+    condition     = can(regex("^[A-Za-z0-9_-]{1,111}$", var.project_name)) && !contains(["All", "Default_Action"], var.project_name)
     error_message = "WAF 이름은 영문, 숫자, 하이픈, 밑줄로 1~111자이며 예약 지표명 All, Default_Action은 피하세요."
   }
 }

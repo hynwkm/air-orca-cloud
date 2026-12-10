@@ -1,7 +1,8 @@
 module "vpc" {
   source = "./modules/vpc"
 
-  project_name        = var.project_name
+  project_name = var.project_name
+
   vpc_cidr            = var.vpc_cidr
   interface_endpoints = ["sqs", "logs", "secretsmanager"]
 }
@@ -13,7 +14,8 @@ module "waf" {
     aws = aws.use1
   }
 
-  project_name  = var.project_name
+  project_name = var.project_name
+
   enforce_rules = false
 }
 
@@ -22,7 +24,7 @@ module "edge" {
   source = "./modules/edge"
 
   domain_name    = var.domain_name
-  hosted_zone_id = var.hosted_zone_id
+  hosted_zone_id = ""
 
   providers = {
     aws          = aws
@@ -42,7 +44,8 @@ module "edge" {
 module "api_gateway" {
   source = "./modules/api_gateway"
 
-  environment = var.environment
+  project_name = var.project_name
+  environment  = var.environment
 
   get_seat_availability_lambda_invoke_arn = module.lambdas.get_seat_availability_lambda_arn
   handle_payment_lambda_invoke_arn        = module.lambdas.handle_payment_invoke_arn
@@ -55,7 +58,9 @@ module "api_gateway" {
 module "lambdas" {
   source = "./modules/lambda"
 
-  environment          = var.environment
+  project_name = var.project_name
+  environment  = var.environment
+
   runtime              = var.lambda_runtime
   common_layer_package = "${path.root}/../../build/common-layer.zip" #  maybe this should be in tfvar?
 
@@ -101,4 +106,7 @@ module "lambdas" {
 
 module "sqs" {
   source = "./modules/sqs" # i don't think these actually need anything to exist no real variables.tf
+
+  project_name = var.project_name
+
 }
