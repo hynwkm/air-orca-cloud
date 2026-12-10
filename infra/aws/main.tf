@@ -1,10 +1,20 @@
 module "vpc" {
   source = "./modules/vpc"
 
+  # General
   project_name = var.project_name
+  vpc_cidr     = var.vpc_cidr
 
-  vpc_cidr            = var.vpc_cidr
+  # Subnets
+  subnet_layout = var.subnet_layout
+
+  # VPC Endpoints
   interface_endpoints = ["sqs", "logs", "secretsmanager"]
+
+  # Site-to-Site VPN
+  enable_vpn                 = var.enable_vpn
+  customer_gateway_public_ip = var.customer_gateway_public_ip
+  onprem_replication_cidrs   = var.onprem_replication_cidrs
 }
 
 module "waf" {
@@ -64,8 +74,8 @@ module "lambdas" {
   runtime              = var.lambda_runtime
   common_layer_package = "${path.root}/../../build/common-layer.zip" #  maybe this should be in tfvar?
 
-  private_subnet_ids        = module.vpc.private_app_subnet_ids     #  this shuld use the module's so it's fine
-  lambda_security_group_ids = [module.security_groups.lambda_sg_id] # same here
+  private_subnet_ids        = module.vpc.private_subnet_ids #  this shuld use the module's so it's fine
+  lambda_security_group_ids = module.vpc.lambda_security_group_ids
 
   elasticache_cache_arn = module.elasticache.cache_arn # same here
   elasticache_user_arn  = module.elasticache.user_arn  # same here
