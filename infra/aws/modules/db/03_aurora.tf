@@ -41,6 +41,15 @@ resource "aws_rds_cluster_parameter_group" "db" {
 
 # Aurora 클러스터 생성
 resource "aws_rds_cluster" "db" {
+
+
+  #checkov:skip=CKV_AWS_326:Backtrack excluded from CDC demonstration
+  #checkov:skip=CKV_AWS_327:Using AWS managed KMS key
+  #checkov:skip=CKV_AWS_162:Using Secrets Manager password authentication
+  #checkov:skip=CKV2_AWS_8:Using native Aurora automated backups
+  #checkov:skip=CKV_AWS_139:Temporary lab requires Terraform teardown
+
+
   cluster_identifier = "air-orca-cluster"
   engine             = "aurora-mysql"
   engine_version     = data.aws_rds_engine_version.mysql.version
@@ -84,6 +93,12 @@ resource "aws_rds_cluster" "db" {
 
 # Writer / 조회와 예약 변경 처리
 resource "aws_rds_cluster_instance" "first" {
+
+
+  #checkov:skip=CKV_AWS_118:Enhanced monitoring excluded from lab scope
+  #checkov:skip=CKV_AWS_353:Performance Insights excluded from lab scope
+
+
   identifier          = "air-orca-db-1"
   cluster_identifier  = aws_rds_cluster.db.id
   engine              = aws_rds_cluster.db.engine
@@ -98,6 +113,12 @@ resource "aws_rds_cluster_instance" "first" {
 # Reader / 읽기와 장애 시 승격
 # 콘솔의 '다른 AZ에 Aurora 복제본 생성' 부분
 resource "aws_rds_cluster_instance" "second" {
+
+
+  #checkov:skip=CKV_AWS_118:Enhanced monitoring excluded from lab scope
+  #checkov:skip=CKV_AWS_353:Performance Insights excluded from lab scope
+
+
   identifier          = "air-orca-db-2"
   cluster_identifier  = aws_rds_cluster.db.id
   engine              = aws_rds_cluster.db.engine
