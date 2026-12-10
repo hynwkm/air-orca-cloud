@@ -1,5 +1,9 @@
 # Secrets Manager → 보안 암호 이름 설정
 resource "aws_secretsmanager_secret" "app" {
+
+  #checkov:skip=CKV_AWS_149:Using AWS managed Secrets Manager encryption key
+  #checkov:skip=CKV2_AWS_57:Automatic rotation excluded from temporary lab scope
+
   for_each    = toset(["orca_read", "orca_write"])
   name_prefix = "air-orca/${each.key}-" 
 }
