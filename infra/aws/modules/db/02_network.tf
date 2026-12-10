@@ -32,25 +32,25 @@ resource "aws_db_subnet_group" "db" {
 }
 
 resource "aws_security_group" "db" {
-  name   = "air-orca-db"
-  vpc_id = aws_vpc.main.id
+  name        = "air-orca-db"
+  vpc_id      = aws_vpc.main.id
   description = "Security group for Aurora MySQL and RDS Proxy"
 
   # Aurora가 받는 MySQL 연결
   ingress {
-    protocol  = "tcp"
-    from_port = 3306
-    to_port   = 3306
-    self      = true
+    protocol    = "tcp"
+    from_port   = 3306
+    to_port     = 3306
+    self        = true
     description = "Allow inbound MySQL connections"
   }
 
   # CloudShell이 Aurora로 보내는 MySQL 연결 / DB 임시 접속용
   egress {
-    protocol  = "tcp"
-    from_port = 3306
-    to_port   = 3306
-    self      = true
+    protocol    = "tcp"
+    from_port   = 3306
+    to_port     = 3306
+    self        = true
     description = "Allow outbound MySQL connections"
   }
 }

@@ -107,7 +107,7 @@ resource "aws_rds_cluster_instance" "first" {
   availability_zone   = aws_subnet.a.availability_zone
   publicly_accessible = false
 
-  auto_minor_version_upgrade = true   # 자동 업데이트
+  auto_minor_version_upgrade = true # 자동 업데이트
 }
 
 # Reader / 읽기와 장애 시 승격
@@ -127,7 +127,7 @@ resource "aws_rds_cluster_instance" "second" {
   availability_zone   = aws_subnet.c.availability_zone
   publicly_accessible = false
 
-  auto_minor_version_upgrade = true   # 자동 업데이트
+  auto_minor_version_upgrade = true # 자동 업데이트
 
 
   # 첫 번째 인스턴스가 만들어진 뒤 생성
