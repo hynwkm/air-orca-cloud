@@ -84,10 +84,15 @@ set_env_val() {
 	chmod 600 "$ENV_FILE"
 }
 
-# 3-Tier DB Secret(../onprem-3tier/onprem-db/.secrets/db_monitor_password.txt)에서 비밀번호 자동 동기화
+# 3-Tier DB Secret(../onprem-3tier/onprem-db/.secrets/db_monitor_password.txt)에서 계정/비밀번호 자동 동기화
 sync_db_monitor_password() {
 	local secret_file="$SCRIPT_DIR/../onprem-3tier/onprem-db/.secrets/db_monitor_password.txt"
 	if [[ -s "$secret_file" ]]; then
+		local current_user
+		current_user="$(get_env_val MONITORING_DB_USER "")"
+		if [[ -z "$current_user" || "$current_user" == "db_auditor" ]]; then
+			set_env_val "MONITORING_DB_USER" "db_monitor"
+		fi
 		local secret_pw
 		secret_pw="$(tr -d '\r\n' <"$secret_file")"
 		if [[ -n "$secret_pw" ]]; then
