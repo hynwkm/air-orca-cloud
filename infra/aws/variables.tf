@@ -1,7 +1,7 @@
 # 프로젝트 기본 설정
 variable "project_name" {
   type    = string
-  default = "airline"
+  default = "air-orca"
 }
 
 variable "environment" {
@@ -26,13 +26,6 @@ variable "vpc_cidr" {
 variable "domain_name" {
   description = "웹 서비스 도메인"
   type        = string
-  default     = ""
-}
-
-variable "hosted_zone_id" {
-  description = "Route 53 호스팅 영역 ID"
-  type        = string
-  default     = ""
 }
 
 # Lambda 설정

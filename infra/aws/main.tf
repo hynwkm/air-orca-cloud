@@ -1,16 +1,11 @@
-# VPC 모듈 호출
 module "vpc" {
   source = "./modules/vpc"
 
-  providers = {
-    aws = aws.network
-  }
-
-  aws_region   = var.aws_region
-  project_name = var.project_name
-  vpc_cidr     = var.vpc_cidr
+  project_name        = var.project_name
+  vpc_cidr            = var.vpc_cidr
+  interface_endpoints = ["sqs", "logs", "secretsmanager"]
 }
-# 팀장님의 기존 WAF 모듈 호출
+
 module "waf" {
   source = "./modules/monitoring/modules/waf"
 
@@ -18,66 +13,63 @@ module "waf" {
     aws = aws.use1
   }
 
-  name          = "air-orca-booking-waf"
+  project_name  = var.project_name
   enforce_rules = false
 }
 
-# Edge 모듈 호출
+// 삭제 예정
 module "edge" {
-  source         = "./modules/edge"
+  source = "./modules/edge"
+
   domain_name    = var.domain_name
   hosted_zone_id = var.hosted_zone_id
+
   providers = {
     aws          = aws
     aws.virginia = aws.use1
   }
 
-  aws_region   = var.aws_region
   project_name = var.project_name
 
-  # API Gateway 연동 전까지 비워 둠
   api_origin_domain = module.api_gateway.api_gateway_domain
   api_origin_path   = module.api_gateway.api_gateway_stage_name
 
-  # 기존 WAF 자동 연결
   waf_web_acl_arn = module.waf.web_acl_arn
 
-  # S3 강제 삭제 방지
   force_destroy_bucket = false
-
-  # 기존 Edge의 나머지 필수 변수 추가 필요
 }
 
-
 module "api_gateway" {
-  source                                  = "./modules/api_gateway"
-  environment                             = var.environment
+  source = "./modules/api_gateway"
+
+  environment = var.environment
+
   get_seat_availability_lambda_invoke_arn = module.lambdas.get_seat_availability_lambda_arn
   handle_payment_lambda_invoke_arn        = module.lambdas.handle_payment_invoke_arn
   create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_arn
   search_flights_lambda_invoke_arn        = module.lambdas.search_flights_lambda_arn
-  aws_cognito_user_pool_user_arn          = module.edge.user_pool_arn
 
+  aws_cognito_user_pool_user_arn = module.edge.user_pool_arn
 }
 
 module "lambdas" {
-  source  = "./modules/lambda"
-  runtime = var.lambda_runtime
+  source = "./modules/lambda"
 
   environment          = var.environment
-  common_layer_package = "${path.root}/../../build/common-layer.zip"
+  runtime              = var.lambda_runtime
+  common_layer_package = "${path.root}/../../build/common-layer.zip" #  maybe this should be in tfvar?
 
-  private_subnet_ids        = module.vpc.private_app_subnet_ids
-  lambda_security_group_ids = [module.security_groups.lambda_sg_id]
+  private_subnet_ids        = module.vpc.private_app_subnet_ids     #  this shuld use the module's so it's fine
+  lambda_security_group_ids = [module.security_groups.lambda_sg_id] # same here
 
-  elasticache_cache_arn = module.elasticache.cache_arn
-  elasticache_user_arn  = module.elasticache.user_arn
-  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
+  elasticache_cache_arn = module.elasticache.cache_arn # same here
+  elasticache_user_arn  = module.elasticache.user_arn  # same here
+  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn # same here
 
-  reservation_queue_arn = module.sqs.reservation_queue_arn
+  reservation_queue_arn = module.sqs.reservation_queue_arn # same here
 
   functions = {
-    search_flights = {
+    search_flights = { # i think these should just be here, not in tfvar, since it's part of code
       handler                        = "com.airorca.SearchFlightsHandler::handleRequest"
       deployment_package             = "${path.root}/../../build/search-flights.jar"
       reserved_concurrent_executions = 5
@@ -107,7 +99,6 @@ module "lambdas" {
   }
 }
 
-module "SQS" {
-  source = "./modules/sqs"
-
+module "sqs" {
+  source = "./modules/sqs" # i don't think these actually need anything to exist no real variables.tf
 }
