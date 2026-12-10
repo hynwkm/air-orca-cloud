@@ -206,16 +206,18 @@ if [[ -e "$HASH" ]] && grep -qE '^[[:space:]]*#' "$HASH"; then
 	log "예시 주석 파일($HASH)을 감지하여 새로 생성합니다."
 	rm -f -- "$HASH"
 fi
+
+
 if [[ ! -e "$HASH" ]]; then
 	[[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
-	while true; do
-		read -rs -p '직원 계정 비밀번호 입력(영문/숫자): ' STAFF_PASSWORD
-		echo
-		if [[ "$STAFF_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
-			break
-		fi
-		log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
-	done
+	read -rs -p '직원 계정 비밀번호 입력(영문/숫자): ' STAFF_PASSWORD
+	echo
+	if [[ "$STAFF_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
+            break
+        fi
+
+        log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
+    done
 
     make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
     unset STAFF_PASSWORD
@@ -319,13 +321,11 @@ for dir in "$DB_DIR" "$WAS_DIR"; do
         log "Removed: $dir/.env.example"
     fi
 
-    # Secrets 예시 디렉터리 삭제 (.secrets.example 및 구 secrets.example 모두 대응)
-    for sec_ex in "$dir/.secrets.example" "$dir/secrets.example"; do
-        if [[ -d "$sec_ex" ]]; then
-            rm -rf -- "$sec_ex"
-            log "Removed: $sec_ex"
-        fi
-    done
+    # Secrets 예시 디렉터리 삭제
+    if [[ -d "$dir/secrets.example" ]]; then
+        rm -rf -- "$dir/secrets.example"
+        log "Removed: $dir/secrets.example"
+    fi
 
 done
 

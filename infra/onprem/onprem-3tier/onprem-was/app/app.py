@@ -190,27 +190,6 @@ def to_kst(value):
     )
 
 
-# ==========================================
-# 9. 승객 개인정보 마스킹
-# ==========================================
-
-def mask_name(family, given):
-
-    name = family + given
-
-    if len(name) <= 1:
-        return "*" * len(name)
-
-    if len(name) == 2:
-        return name[0] + "*"
-
-    # 예시: 김하늘 -> 김*늘
-    return (
-        name[0]
-        + "*" * (len(name) - 2)
-        + name[-1]
-    )
-
 
 # ==========================================
 # 10. 복제 데이터 최신성 상태 반환
@@ -427,10 +406,9 @@ def reservation():
 
             passenger_ref=row["passenger_ref"],
 
-            # 승객 이름 마스킹
-            passenger_name=mask_name(
-                row["family_name"],
-                row["given_name"]
+            # 승객 이름
+            passenger_name=(
+                row["family_name"] + row["given_name"]
             ),
 
             # 좌석 및 운임 정보
