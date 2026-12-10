@@ -77,7 +77,7 @@ ON \`${DATABASE_NAME}\`.*
 TO 'web_reader'@'%';
 
 
--- 모니터링 전용 계정 (Exporter + Grafana replication_heartbeat 조회)
+-- 모니터링 전용 계정 (Exporter 권한; replication_heartbeat SELECT는 03-grant-monitor.sql에서 부여)
 CREATE USER IF NOT EXISTS 'db_monitor'@'%'
 IDENTIFIED BY '${MONITOR_PASSWORD}';
 ALTER USER 'db_monitor'@'%'
@@ -85,10 +85,6 @@ IDENTIFIED BY '${MONITOR_PASSWORD}';
 
 GRANT PROCESS, REPLICATION CLIENT
 ON *.*
-TO 'db_monitor'@'%';
-
-GRANT SELECT
-ON \`${DATABASE_NAME}\`.replication_heartbeat
 TO 'db_monitor'@'%';
 
 SQL

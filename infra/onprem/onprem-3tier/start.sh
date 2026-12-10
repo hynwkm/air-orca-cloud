@@ -276,8 +276,13 @@ start_tier db 300
 STAGE=db-readiness
 # 환경변수 및 Secret은 DB 컨테이너 내부에서 해석한다.
 # shellcheck disable=SC2016
-timeout 30s docker exec mysql-replica sh -ec '
-  MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -e "GRANT PROCESS, REPLICATION CLIENT ON *.* TO '''db_monitor'''@'''%'''; GRANT SELECT ON \`${MYSQL_DATABASE}\`.replication_heartbeat TO '''db_monitor'''@'''%''';" >/dev/null'
+timeout 30s docker exec -i mysql-replica sh -se <<'SH'
+MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -e "GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'db_monitor'@'%';" >/dev/null
+has_hb=$(MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -Nse "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'replication_heartbeat';")
+if [ "$has_hb" = "1" ]; then
+  MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -e "GRANT SELECT ON replication_heartbeat TO 'db_monitor'@'%';" >/dev/null
+fi
+SH
 timeout 30s docker exec mysql-replica sh -ec '
   MYSQL_PWD="$(cat /run/secrets/web_reader_password)" mysql --protocol=TCP -h 127.0.0.1 -uweb_reader --connect-timeout=5 -D "$MYSQL_DATABASE" -N -e "SELECT 1 FROM flight LIMIT 1; SELECT 1 FROM flight_seat LIMIT 1; SELECT 1 FROM reservation LIMIT 1; SELECT 1 FROM reservation_item LIMIT 1; SELECT 1 FROM operation_log LIMIT 1; SELECT 1 FROM replication_heartbeat LIMIT 1;" >/dev/null'
 log 'DB SQL readiness OK'
