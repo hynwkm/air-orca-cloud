@@ -1,23 +1,7 @@
-
-
 services:
   mysql-replica:
-    # MySQL 공식 이미지->AWS aurora MYSQL 확인
     image: mysql:8.0
     container_name: mysql-replica
-
-    # 자동 재시작
-    restart: always
-
-    # DB 환경변수
-    environment:
-      MYSQL_DATABASE: ${DB_NAME}
-      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
-      MYSQL_ROOT_HOST: localhost
-
-    # Docker 네트워크
-    networks:
-      - db-network
 
     # 데이터 및 설정 파일
     volumes:
@@ -36,6 +20,19 @@ services:
       - db_auditor_password
       - web_reader_password
       - db_monitor_password
+
+    # DB 환경변수
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+      MYSQL_ROOT_HOST: localhost
+
+    # Docker 네트워크
+    networks:
+      - db-network
+
+    # 자동 재시작
+    restart: always
 
     # DB 헬스체크: 조회 전용 계정 인증 및 SQL 실행 확인
     # 비밀번호는 임시 인증 파일로 전달하고 실행 종료 시 삭제
@@ -58,7 +55,6 @@ services:
     # 정상 종료 대기
     stop_grace_period: 1m
 
-
 # Docker 네트워크-WAS와 연결
 # 별도 Compose 프로젝트에서 공유할 경우 사전 생성한 네트워크를
 # 양쪽 Compose에서 external: true로 선언하고 driver 항목 제거
@@ -77,6 +73,6 @@ secrets:
 
   web_reader_password:
     file: ./.secrets/web_reader_password.txt
-  
+
   db_monitor_password:
     file: ./.secrets/db_monitor_password.txt

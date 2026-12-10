@@ -1,6 +1,4 @@
 {
-  "extraPaths": [
-    "infra/onprem/onprem-3tier/onprem-was/app"
-  ],
+  "extraPaths": ["infra/onprem/onprem-3tier/onprem-was/app"],
   "reportMissingImports": "none"
 }
