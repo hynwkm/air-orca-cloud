@@ -1,5 +1,9 @@
 # 임시 서브넷 설정 / 네트워크 파트에서 준비 완료될 경우 변경
 resource "aws_vpc" "main" {
+
+  #checkov:skip=CKV2_AWS_11:Flow logs excluded from standalone DB lab
+  #checkov:skip=CKV2_AWS_12:Default security group hardening deferred to network integration
+
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
   tags                 = { Name = "air-orca-vpc" }
