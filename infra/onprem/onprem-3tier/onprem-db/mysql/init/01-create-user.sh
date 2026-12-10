@@ -6,10 +6,10 @@ set -Eeuo pipefail
 # ==========================================
 
 # 1. Docker Secrets에서 비밀번호 읽기
-ROOT_PASSWORD="$(cat /run/.secrets/mysql_root_password)"
-AUDITOR_PASSWORD="$(cat /run/.secrets/db_auditor_password)"
-WEB_PASSWORD="$(cat /run/.secrets/web_reader_password)"
-MONITOR_PASSWORD="$(cat /run/.secrets/db_monitor_password)"
+ROOT_PASSWORD="$(cat /run/secrets/mysql_root_password)"
+AUDITOR_PASSWORD="$(cat /run/secrets/db_auditor_password)"
+WEB_PASSWORD="$(cat /run/secrets/web_reader_password)"
+MONITOR_PASSWORD="$(cat /run/secrets/db_monitor_password)"
 
 DATABASE_NAME="${MYSQL_DATABASE:?MYSQL_DATABASE is not set}"
 
@@ -52,7 +52,9 @@ EOF
 mysql --defaults-extra-file="$MYSQL_CNF" <<SQL
 
 -- DB 모니터링 계정
-CREATE USER 'db_auditor'@'%'
+CREATE USER IF NOT EXISTS 'db_auditor'@'%'
+IDENTIFIED BY '${AUDITOR_PASSWORD}';
+ALTER USER 'db_auditor'@'%'
 IDENTIFIED BY '${AUDITOR_PASSWORD}';
 
 GRANT SELECT, SHOW VIEW
@@ -65,7 +67,9 @@ TO 'db_auditor'@'%';
 
 
 -- WAS 조회 전용 계정
-CREATE USER 'web_reader'@'%'
+CREATE USER IF NOT EXISTS 'web_reader'@'%'
+IDENTIFIED BY '${WEB_PASSWORD}';
+ALTER USER 'web_reader'@'%'
 IDENTIFIED BY '${WEB_PASSWORD}';
 
 GRANT SELECT
@@ -73,12 +77,18 @@ ON \`${DATABASE_NAME}\`.*
 TO 'web_reader'@'%';
 
 
--- 모니터링 전용 계정
-CREATE USER 'db_monitor'@'%'
+-- 모니터링 전용 계정 (Exporter + Grafana replication_heartbeat 조회)
+CREATE USER IF NOT EXISTS 'db_monitor'@'%'
+IDENTIFIED BY '${MONITOR_PASSWORD}';
+ALTER USER 'db_monitor'@'%'
 IDENTIFIED BY '${MONITOR_PASSWORD}';
 
 GRANT PROCESS, REPLICATION CLIENT
 ON *.*
+TO 'db_monitor'@'%';
+
+GRANT SELECT
+ON \`${DATABASE_NAME}\`.replication_heartbeat
 TO 'db_monitor'@'%';
 
 SQL

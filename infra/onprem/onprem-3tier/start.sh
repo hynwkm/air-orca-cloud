@@ -208,14 +208,14 @@ if [[ -e "$HASH" ]] && grep -qE '^[[:space:]]*#' "$HASH"; then
 fi
 if [[ ! -e "$HASH" ]]; then
 	[[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
-	read -rs -p '직원 계정 비밀번호 입력(영문/숫자): ' STAFF_PASSWORD
-	echo
-	if [[ "$STAFF_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
-            break
-        fi
-
-        log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
-    done
+	while true; do
+		read -rs -p '직원 계정 비밀번호 입력(영문/숫자): ' STAFF_PASSWORD
+		echo
+		if [[ "$STAFF_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
+			break
+		fi
+		log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
+	done
 
     make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
     unset STAFF_PASSWORD
@@ -277,6 +277,8 @@ STAGE=db-readiness
 # 환경변수 및 Secret은 DB 컨테이너 내부에서 해석한다.
 # shellcheck disable=SC2016
 timeout 30s docker exec mysql-replica sh -ec '
+  MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -e "GRANT PROCESS, REPLICATION CLIENT ON *.* TO '''db_monitor'''@'''%'''; GRANT SELECT ON \`${MYSQL_DATABASE}\`.replication_heartbeat TO '''db_monitor'''@'''%''';" >/dev/null'
+timeout 30s docker exec mysql-replica sh -ec '
   MYSQL_PWD="$(cat /run/secrets/web_reader_password)" mysql --protocol=TCP -h 127.0.0.1 -uweb_reader --connect-timeout=5 -D "$MYSQL_DATABASE" -N -e "SELECT 1 FROM flight LIMIT 1; SELECT 1 FROM flight_seat LIMIT 1; SELECT 1 FROM reservation LIMIT 1; SELECT 1 FROM reservation_item LIMIT 1; SELECT 1 FROM operation_log LIMIT 1; SELECT 1 FROM replication_heartbeat LIMIT 1;" >/dev/null'
 log 'DB SQL readiness OK'
 
@@ -312,11 +314,13 @@ for dir in "$DB_DIR" "$WAS_DIR"; do
         log "Removed: $dir/.env.example"
     fi
 
-    # Secrets 예시 디렉터리 삭제
-    if [[ -d "$dir/secrets.example" ]]; then
-        rm -rf -- "$dir/secrets.example"
-        log "Removed: $dir/secrets.example"
-    fi
+    # Secrets 예시 디렉터리 삭제 (.secrets.example 및 구 secrets.example 모두 대응)
+    for sec_ex in "$dir/.secrets.example" "$dir/secrets.example"; do
+        if [[ -d "$sec_ex" ]]; then
+            rm -rf -- "$sec_ex"
+            log "Removed: $sec_ex"
+        fi
+    done
 
 done
 

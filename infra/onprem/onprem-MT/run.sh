@@ -261,6 +261,17 @@ cmd_up() {
 
 	info "Air Orca 온프레미스 모니터링 스택(7개 컨테이너)을 시작합니다..."
 	"${COMPOSE_CMD[@]}" up -d
+
+	# 사용 완료된 예시 파일 삭제 (멱등성 보장)
+	if [[ -f "$ENV_FILE" && -f "$ENV_EXAMPLE" ]]; then
+		rm -f -- "$ENV_EXAMPLE"
+		success "사용 완료된 .env.example 파일을 삭제했습니다."
+	fi
+	if [[ -f "$SCRIPT_DIR/mysqld-exporter/.my.cnf.example" ]]; then
+		rm -f -- "$SCRIPT_DIR/mysqld-exporter/.my.cnf.example"
+		success "사용 완료된 mysqld-exporter/.my.cnf.example 파일을 삭제했습니다."
+	fi
+
 	echo
 	cmd_status
 }
