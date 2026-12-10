@@ -5,7 +5,7 @@ resource "aws_secretsmanager_secret" "app" {
   #checkov:skip=CKV2_AWS_57:Automatic rotation excluded from temporary lab scope
 
   for_each    = toset(["orca_read", "orca_write"])
-  name_prefix = "air-orca/${each.key}-" 
+  name_prefix = "air-orca/${each.key}-"
 }
 
 # air-orca/orca_read-XXXX 보안 암호 생성
@@ -24,8 +24,8 @@ ephemeral "random_password" "app" {
 
 # Secrets Manager → 새 보안 암호 저장 → Amazon RDS 데이터베이스 자격 증명
 resource "aws_secretsmanager_secret_version" "app" {
-  for_each  = aws_secretsmanager_secret.app   # 계정 이름
-  secret_id = each.value.id                   # 계정의 보안 암호 ID
+  for_each  = aws_secretsmanager_secret.app # 계정 이름
+  secret_id = each.value.id                 # 계정의 보안 암호 ID
 
   secret_string_wo = jsonencode({
     # Aurora DB 선택
