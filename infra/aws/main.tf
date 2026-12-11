@@ -1,3 +1,7 @@
+locals {
+  lambda_timeout_seconds = 30
+}
+
 module "vpc" {
   source = "./modules/vpc"
 
@@ -77,11 +81,11 @@ module "lambdas" {
   private_subnet_ids        = module.vpc.private_subnet_ids #  this shuld use the module's so it's fine
   lambda_security_group_ids = module.vpc.lambda_security_group_ids
 
-  elasticache_cache_arn = module.elasticache.cache_arn # same here
-  elasticache_user_arn  = module.elasticache.user_arn  # same here
-  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn # same here
+  elasticache_cache_arn = module.elasticache.cache_arn
+  elasticache_user_arn  = module.elasticache.user_arn
+  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
 
-  reservation_queue_arn = module.sqs.reservation_queue_arn # same here
+  reservation_queue_arn = module.sqs.reservation_queue_arn
 
   functions = {
     search_flights = { # i think these should just be here, not in tfvar, since it's part of code
@@ -103,7 +107,7 @@ module "lambdas" {
     process_reservation = {
       handler            = "com.airorca.ProcessReservationHandler::handleRequest"
       deployment_package = "${path.root}/../../build/process-reservation.jar"
-      timeout            = 30
+      timeout            = local.lambda_timeout_seconds
     }
 
     handle_payment = {
@@ -117,6 +121,7 @@ module "lambdas" {
 module "sqs" {
   source = "./modules/sqs" # i don't think these actually need anything to exist no real variables.tf
 
-  project_name = var.project_name
+  project_name           = var.project_name
+  lambda_timeout_seconds = local.lambda_timeout_seconds
 
 }
