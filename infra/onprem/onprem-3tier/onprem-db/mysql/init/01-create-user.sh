@@ -52,7 +52,9 @@ EOF
 mysql --defaults-extra-file="$MYSQL_CNF" <<SQL
 
 -- DB 모니터링 계정
-CREATE USER 'db_auditor'@'%'
+CREATE USER IF NOT EXISTS 'db_auditor'@'%'
+IDENTIFIED BY '${AUDITOR_PASSWORD}';
+ALTER USER 'db_auditor'@'%'
 IDENTIFIED BY '${AUDITOR_PASSWORD}';
 
 GRANT SELECT, SHOW VIEW
@@ -65,7 +67,9 @@ TO 'db_auditor'@'%';
 
 
 -- WAS 조회 전용 계정
-CREATE USER 'web_reader'@'%'
+CREATE USER IF NOT EXISTS 'web_reader'@'%'
+IDENTIFIED BY '${WEB_PASSWORD}';
+ALTER USER 'web_reader'@'%'
 IDENTIFIED BY '${WEB_PASSWORD}';
 
 GRANT SELECT
@@ -73,8 +77,10 @@ ON \`${DATABASE_NAME}\`.*
 TO 'web_reader'@'%';
 
 
--- 모니터링 전용 계정
-CREATE USER 'db_monitor'@'%'
+-- 모니터링 전용 계정 (Exporter 권한; replication_heartbeat SELECT는 03-grant-monitor.sql에서 부여)
+CREATE USER IF NOT EXISTS 'db_monitor'@'%'
+IDENTIFIED BY '${MONITOR_PASSWORD}';
+ALTER USER 'db_monitor'@'%'
 IDENTIFIED BY '${MONITOR_PASSWORD}';
 
 GRANT PROCESS, REPLICATION CLIENT

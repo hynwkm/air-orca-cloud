@@ -86,14 +86,14 @@ networks:
 secrets:
   # 기존 DB 조회 전용 계정 비밀번호 재사용
   web_reader_password:
-    file: ../onprem-db/secrets/web_reader_password.txt
+    file: ../onprem-db/.secrets/web_reader_password.txt
 
   # 직원 로그인 비밀번호 해시
   # 최초 실행 시 생성, 이후 기존 파일 재사용
   staff_password_hash:
-    file: ./secrets/staff_password_hash.txt
+    file: ./.secrets/staff_password_hash.txt
 
   # Flask 세션 서명용 비밀 키
   # 최초 실행 시 생성, 이후 기존 파일 재사용
   session_secret_key:
-    file: ./secrets/session_secret_key.txt
+    file: ./.secrets/session_secret_key.txt
