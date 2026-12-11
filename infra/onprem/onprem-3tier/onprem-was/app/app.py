@@ -247,7 +247,7 @@ def database_error(error):
 
     return jsonify(
         success=False,
-        message="현재 조회 서비스를 이용할 수 없습니다."
+        message="지금은 조회할 수 없습니다. 잠시 후 다시 시도해 주세요."
     ), 503
 
 

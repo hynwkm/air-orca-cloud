@@ -11,10 +11,10 @@ async function api(path,body) {
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),25000);
     try { response=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin',cache:'no-store',signal:controller.signal}); data=await response.json().catch(()=>null); }
-    catch { throw new Error('사내 조회 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'); }
+    catch { throw new Error('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'); }
     finally { clearTimeout(timer); }
     if(!response.ok || !data || data.success!==true) {
-        const msg=response.status===429?'로그인 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.':response.status>=500?'현재 조회 서비스를 이용할 수 없습니다.':data?.message||'요청을 처리할 수 없습니다.';
+        const msg=response.status===429?'로그인 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.':response.status>=500?'지금은 조회 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.':data?.message||'요청을 처리할 수 없습니다.';
         throw Object.assign(new Error(msg),{status:response.status});
     }
     return data;
@@ -88,7 +88,7 @@ function enter(username){
     $('username').textContent=username;$('userbar').hidden=false;$('login-view').hidden=true;$('lookup-view').hidden=false;$('logout').disabled=false;$('search-button').disabled=false;$('pnr').disabled=false;$('pnr').focus();
     refreshHeartbeat();
 }
-async function refreshHeartbeat(){const e=epoch,s=searchSeq;try{const d=await api('/api/replication/status');if(signedIn&&e===epoch&&s===searchSeq)heartbeat(d.heartbeat);}catch(err){if(e!==epoch||s!==searchSeq)return;if(err.status===401)resetLogin('세션이 만료되었습니다. 다시 로그인해 주세요.');else heartbeat(null);}}
+async function refreshHeartbeat(){const e=epoch,s=searchSeq;try{const d=await api('/api/replication/status');if(signedIn&&e===epoch&&s===searchSeq)heartbeat(d.heartbeat);}catch(err){if(e!==epoch||s!==searchSeq)return;if(err.status===401)resetLogin('로그인 시간이 만료되었습니다. 다시 로그인해 주세요.');else heartbeat(null);}}
 function station(code,value){const n=el('div',null,'station');n.append(el('div',code,'airport'));if(Object.hasOwn(airports,code))n.append(el('p',airports[code],'city'));n.append(el('p',time(value),'time'));return n;}
 function render(data){
     if(!Array.isArray(data.items)||!data.items.length)throw new Error('예약 상세 응답을 확인할 수 없습니다.');
@@ -142,22 +142,22 @@ $('login').addEventListener('submit',async e=>{
 $('search').addEventListener('submit',async e=>{
     e.preventDefault();if(!signedIn||logoutPending||$('logout').disabled)return;const s=++searchSeq,token=epoch;clearResults();const pnr=$('pnr').value.trim().toUpperCase();$('pnr').value=pnr;
     if(!/^[A-Z0-9]{6}$/.test(pnr)){$('pnr').setAttribute('aria-invalid','true');$('feedback').className='feedback error';$('feedback').textContent='예약번호는 영문·숫자 6자리로 입력해 주세요.';return;}
-    $('search-button').disabled=true;$('feedback').textContent='예약 정보를 조회하고 있습니다.';
+    $('search-button').disabled=true;$('feedback').textContent='조회 중 입니다.';
     try{const d=await api('/api/reservations',{pnr});if(token!==epoch||s!==searchSeq||!signedIn)return;heartbeat(d.heartbeat);$('feedback').className='feedback'+(!d.found||d.heartbeat?.status!=='RECENT'?' warning':'');$('feedback').textContent=[d.found?'':d.message||'조회된 예약이 없습니다',d.notice].filter(Boolean).join('\n');if(d.found)render(d);}
-    catch(err){if(token!==epoch||s!==searchSeq)return;if(err.status===401)resetLogin('세션이 만료되었습니다. 다시 로그인해 주세요.');else{clearResults();heartbeat(null);$('feedback').className='feedback error';$('feedback').textContent=err.message;}}
+    catch(err){if(token!==epoch||s!==searchSeq)return;if(err.status===401)resetLogin('로그인 시간이 만료되었습니다. 다시 로그인해 주세요.');else{clearResults();heartbeat(null);$('feedback').className='feedback error';$('feedback').textContent=err.message;}}
     finally{if(token===epoch&&s===searchSeq)$('search-button').disabled=false;}
 });
 $('pnr').addEventListener('input',()=>{if(logoutPending)return;searchSeq++;clearResults();$('search-button').disabled=false;});
 $('logout').addEventListener('click',async()=>{
     if(!signedIn)return;logoutPending=true;$('pnr').disabled=true;const token=++epoch;searchSeq++;$('logout').disabled=true;$('search-button').disabled=true;clearResults();$('search').reset();
     try{await api('/api/logout',{});if(token===epoch)resetLogin();}
-    catch(err){if(token===epoch){$('feedback').className='feedback error';$('feedback').textContent='로그아웃을 확인하지 못했습니다. 다시 시도해 주세요.';$('logout').disabled=false;/* keep search disabled until logout succeeds */}}
+    catch(err){if(token===epoch){$('feedback').className='feedback error';$('feedback').textContent='로그아웃 여부를 확인할 수 없습니다. 다시 시도해 주세요.';$('logout').disabled=false;/* keep search disabled until logout succeeds */}}
 });
 let sessionCheck=false;
 async function checkSession(initial=false){
     if(sessionCheck||pending||logoutPending||$('logout').disabled)return;sessionCheck=true;const token=epoch;
     try{const d=await api('/api/session');if(token!==epoch)return;if(!signedIn)enter(d.username);}
-    catch(err){if(token!==epoch)return;if(err.status===401)resetLogin(initial?'':'세션이 만료되었습니다. 다시 로그인해 주세요.');else resetLogin(err.message);}
+    catch(err){if(token!==epoch)return;if(err.status===401)resetLogin(initial?'':'로그인 시간이 만료되었습니다. 다시 로그인해 주세요.');else resetLogin(err.message);}
     finally{sessionCheck=false;if(!signedIn)$('login-button').disabled=false;}
 }
 window.addEventListener('pageshow',e=>{if(e.persisted){clearResults();checkSession();}});
