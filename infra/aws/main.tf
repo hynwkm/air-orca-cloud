@@ -9,8 +9,8 @@ module "vpc" {
   project_name = var.project_name
   vpc_cidr     = var.vpc_cidr
 
-  # Subnets
-  subnet_layout = var.subnet_layout
+  # AZ Count
+  availability_zone_count = var.availability_zone_count
 
   # VPC Endpoints
   interface_endpoints = ["sqs", "logs", "secretsmanager"]
@@ -66,7 +66,7 @@ module "api_gateway" {
   create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_arn
   search_flights_lambda_invoke_arn        = module.lambdas.search_flights_lambda_arn
 
-  aws_cognito_user_pool_user_arn = module.edge.user_pool_arn
+  cognito_user_pool_arn = module.edge.user_pool_arn
 }
 
 module "lambdas" {

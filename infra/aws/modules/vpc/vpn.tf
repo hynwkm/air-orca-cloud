@@ -42,7 +42,7 @@ resource "aws_vpn_connection_route" "onprem" {
 # DB 서브넷에만 온프레미스 복제 네트워크 경로를 전파한다.
 # VPN 터널이 UP 상태가 되어야 경로가 활성화된다.
 resource "aws_vpn_gateway_route_propagation" "db" {
-  for_each       = var.enable_vpn ? var.subnet_layout : {}
+  for_each       = var.enable_vpn ? local.subnet_layout : {}
   vpn_gateway_id = aws_vpn_gateway.main[0].id
   route_table_id = aws_route_table.db[each.key].id
   depends_on     = [aws_vpn_connection_route.onprem]

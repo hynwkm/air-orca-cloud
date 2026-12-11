@@ -22,6 +22,12 @@ variable "vpc_cidr" {
   default = "10.0.0.0/16"
 }
 
+variable "availability_zone_count" {
+  description = "Number of Availability Zones"
+  type        = number
+  default     = 2
+}
+
 # 도메인 설정
 variable "domain_name" {
   description = "웹 서비스 도메인"
@@ -33,4 +39,23 @@ variable "lambda_runtime" {
   description = "Lambda runtime"
   type        = string
   default     = "java21"
+}
+
+# Site-to-Site VPN 설정
+variable "enable_vpn" {
+  description = "Whether to enable Site-to-Site VPN"
+  type        = bool
+  default     = false
+}
+
+variable "customer_gateway_public_ip" {
+  description = "Public IPv4 address of the on-premises VPN device"
+  type        = string
+  default     = ""
+}
+
+variable "onprem_replication_cidrs" {
+  description = "On-premises CIDR blocks allowed to access the database"
+  type        = list(string)
+  default     = []
 }

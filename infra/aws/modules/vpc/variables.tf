@@ -10,12 +10,9 @@ variable "vpc_cidr" {
 }
 
 # Root 설정: AZ 및 서브넷 CIDR 구성
-variable "subnet_layout" {
-  type = map(object({
-    az       = string
-    app_cidr = string
-    db_cidr  = string
-  }))
+variable "availability_zone_count" {
+  type    = number
+  default = 2
 }
 
 # Root 설정: 생성할 VPC Endpoint 서비스 선택
