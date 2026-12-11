@@ -61,7 +61,7 @@ resource "aws_rds_cluster" "db" {
   master_password_wo_version = 1
 
   db_subnet_group_name    = aws_db_subnet_group.db.name
-  vpc_security_group_ids  = [aws_security_group.db.id]
+  vpc_security_group_ids  = [var.aurora_security_group_id]
   backup_retention_period = 7
 
 
@@ -104,10 +104,10 @@ resource "aws_rds_cluster_instance" "first" {
   engine              = aws_rds_cluster.db.engine
   engine_version      = aws_rds_cluster.db.engine_version
   instance_class      = "db.t4g.medium"
-  availability_zone   = aws_subnet.a.availability_zone
+  availability_zone   = var.db_availability_zones[0]
   publicly_accessible = false
 
-  auto_minor_version_upgrade = true   # 자동 업데이트
+  auto_minor_version_upgrade = true # 자동 업데이트
 }
 
 # Reader / 읽기와 장애 시 승격
@@ -124,10 +124,10 @@ resource "aws_rds_cluster_instance" "second" {
   engine              = aws_rds_cluster.db.engine
   engine_version      = aws_rds_cluster.db.engine_version
   instance_class      = "db.t4g.medium"
-  availability_zone   = aws_subnet.c.availability_zone
+  availability_zone   = var.db_availability_zones[1]
   publicly_accessible = false
 
-  auto_minor_version_upgrade = true   # 자동 업데이트
+  auto_minor_version_upgrade = true # 자동 업데이트
 
 
   # 첫 번째 인스턴스가 만들어진 뒤 생성

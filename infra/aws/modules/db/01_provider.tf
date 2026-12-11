@@ -8,9 +8,7 @@ terraform {
   }
 }
 
-provider "aws" {
-  region = "ap-northeast-2"
-}
+# AWS provider는 루트 모듈에서 전달받는다.
 
 # DB 접속용 암호 설정 / 실행 시 입력
 variable "db_password" {
