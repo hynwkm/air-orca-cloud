@@ -113,29 +113,7 @@ $('login').addEventListener('submit',async e=>{
     e.preventDefault();if(pending||signedIn)return;const username=$('staff-id').value.trim(),password=$('staff-pw').value;
     if(!username||!password){$('login-error').textContent='아이디와 비밀번호를 입력해 주세요.';return;}
     pending=true;$('login-button').disabled=true;$('login-error').textContent='';const token=epoch;
-    
-    try{
-
-        const d = await api('/api/reservations', {pnr});
-
-        if(token !== epoch || s !== searchSeq || !signedIn) return;
-
-        heartbeat(d.heartbeat);
-
-        $('feedback').className =
-            'feedback' +
-            (!d.found || d.heartbeat?.status !== 'RECENT'
-                ? ' warning'
-                : '');
-
-        $('feedback').textContent = [
-            d.found ? '' : d.message || '조회된 예약이 없습니다.',
-            d.notice
-        ].filter(Boolean).join('\n');
-
-        if(d.found) render(d);
-
-    }
+    try{const d=await api('/api/login',{username,password});if(token===epoch)enter(d.username);}
     catch(err){if(token===epoch){$('login-error').textContent=err.message;$('staff-pw').value='';$('staff-pw').focus();}}
     finally{pending=false;$('login-button').disabled=false;}
 });
@@ -143,7 +121,7 @@ $('search').addEventListener('submit',async e=>{
     e.preventDefault();if(!signedIn||logoutPending||$('logout').disabled)return;const s=++searchSeq,token=epoch;clearResults();const pnr=$('pnr').value.trim().toUpperCase();$('pnr').value=pnr;
     if(!/^[A-Z0-9]{6}$/.test(pnr)){$('pnr').setAttribute('aria-invalid','true');$('feedback').className='feedback error';$('feedback').textContent='예약번호는 영문·숫자 6자리로 입력해 주세요.';return;}
     $('search-button').disabled=true;$('feedback').textContent='조회 중 입니다.';
-    try{const d=await api('/api/reservations',{pnr});if(token!==epoch||s!==searchSeq||!signedIn)return;heartbeat(d.heartbeat);$('feedback').className='feedback'+(!d.found||d.heartbeat?.status!=='RECENT'?' warning':'');$('feedback').textContent=[d.found?'':d.message||'조회된 예약이 없습니다',d.notice].filter(Boolean).join('\n');if(d.found)render(d);}
+    try{const d=await api('/api/reservations',{pnr});if(token!==epoch||s!==searchSeq||!signedIn)return;heartbeat(d.heartbeat);$('feedback').className='feedback'+(!d.found||d.heartbeat?.status!=='RECENT'?' warning':'');$('feedback').textContent=[d.found?'':d.message||'조회된 예약이 없습니다.',d.notice].filter(Boolean).join('\n');if(d.found)render(d);}
     catch(err){if(token!==epoch||s!==searchSeq)return;if(err.status===401)resetLogin('로그인 시간이 만료되었습니다. 다시 로그인해 주세요.');else{clearResults();heartbeat(null);$('feedback').className='feedback error';$('feedback').textContent=err.message;}}
     finally{if(token===epoch&&s===searchSeq)$('search-button').disabled=false;}
 });
