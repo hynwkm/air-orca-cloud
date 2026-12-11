@@ -37,48 +37,26 @@ module "waf" {
   enforce_rules = false
 }
 
-// 삭제 예정
-module "edge" {
-  source = "./modules/edge"
-
-  domain_name    = var.domain_name
-  hosted_zone_id = ""
-
-  providers = {
-    aws          = aws
-    aws.virginia = aws.use1
-  }
+module "cloudfront" {
+  source = "./modules/cloudfront"
 
   project_name = var.project_name
+  domain_name  = var.domain_name
 
-  api_origin_domain = module.api_gateway.api_gateway_domain
-  api_origin_path   = module.api_gateway.api_gateway_stage_name
+  s3_domain       = module.s3.regional_domain_name
+  certificate_arn = var.domain_name != "" ? module.acm[0].certificate_arn : null
+
+  api_origin_domain = module.api_gateway.api_gateway_origin_domain
+  api_origin_path   = module.api_gateway.api_gateway_origin_path
 
   waf_web_acl_arn = module.waf.web_acl_arn
-
-  force_destroy_bucket = false
 }
-
-# module "cloudfront" {
-#   source = "./cloudfront"
-
-#   project_name = var.project_name
-#   domain_name  = var.domain_name
-
-#   s3_domain       = module.s3.regional_domain_name
-#   certificate_arn = local.custom_domain ? module.acm[0].certificate_arn : null
-
-#   api_origin_domain = var.api_origin_domain
-#   api_origin_path   = var.api_origin_path
-
-#   waf_web_acl_arn = module.waf.web_acl_arn
-# }
 
 
 
 # 사용자 지정 도메인이 있을 때만 인증서 발급
 module "acm" {
-  count  = var.domain_name ? 1 : 0
+  count  = var.domain_name != "" ? 1 : 0
   source = "./modules/acm"
 
   providers = {
@@ -86,7 +64,7 @@ module "acm" {
   }
 
   domain_name = var.domain_name
-  zone_id     = module.route53.hosted_zone_id
+  zone_id     = data.aws_route53_zone.main[0].zone_id
 }
 
 # 웹사이트 주소를 콜백 URL로 전달해 인증 모듈을 호출한다.
@@ -94,7 +72,7 @@ module "cognito" {
   source = "./modules/cognito"
 
   project_name  = var.project_name
-  domain_prefix = "${var.project_name}-${random_id.suffix.hex}"
+  domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
   callback_urls = [
     "https://${module.cloudfront.cloudfront_domain_name}/"
   ]
@@ -158,7 +136,7 @@ module "lambdas" {
     handle_payment = {
       handler            = "com.airorca.HandlePaymentHandler::handleRequest"
       deployment_package = "${path.root}/../../build/handle-payment.jar"
-      timeout            = 30
+      timeout            = local.lambda_timeout_seconds
     }
   }
 }

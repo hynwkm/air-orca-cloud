@@ -6,24 +6,6 @@ resource "aws_cloudfront_origin_access_control" "s3" {
   signing_behavior                  = "always"
   signing_protocol                  = "sigv4"
 }
-
-# AWS에서 제공하는 관리형 정책 조회
-data "aws_cloudfront_cache_policy" "static" {
-  name = "Managed-CachingOptimized"
-}
-
-data "aws_cloudfront_cache_policy" "api" {
-  name = "Managed-CachingDisabled"
-}
-
-data "aws_cloudfront_origin_request_policy" "api" {
-  name = "Managed-AllViewerExceptHostHeader"
-}
-
-data "aws_cloudfront_response_headers_policy" "security" {
-  name = "Managed-SecurityHeadersPolicy"
-}
-
 # 사용자 요청을 S3 또는 API Gateway로 전달하는 CDN 배포
 resource "aws_cloudfront_distribution" "edge" {
   #checkov:skip=CKV2_AWS_47: WAF 관리형 Log4j 방어 규칙 및 모듈 연동 별도 검증
@@ -132,13 +114,8 @@ resource "aws_cloudfront_distribution" "edge" {
   viewer_certificate {
     # 사용자 지정 도메인이 없으면 CloudFront 기본 인증서 사용
     cloudfront_default_certificate = var.domain_name == "" ? true : null
-
-    acm_certificate_arn = var.certificate_arn
-
-    # 사용자 지정 인증서는 SNI 방식으로 제공
-    ssl_support_method = var.domain_name == "" ? null : "sni-only"
-
-    # 사용자 지정 인증서는 TLS 1.2 이상 사용
-    minimum_protocol_version = var.domain_name == "" ? "TLSv1" : "TLSv1.2_2021"
+    acm_certificate_arn            = var.certificate_arn
+    ssl_support_method             = var.domain_name == "" ? null : "sni-only"
+    minimum_protocol_version       = var.domain_name == "" ? "TLSv1" : "TLSv1.2_2021"
   }
 }
