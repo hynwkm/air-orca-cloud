@@ -71,7 +71,7 @@ function heartbeat(h, loading = false){
 
     // 데이터 반영 관련 이용 안내
     $('heartbeat-note').textContent =
-        '최근 예약이나 변경 사항은 아직 반영되지 않았을 수 있습니다.';
+        '최근 예약 내역은 반영까지 시간이 걸릴 수 있습니다.';
 }
 
 function resetLogin(message='') {
