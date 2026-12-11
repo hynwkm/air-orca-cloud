@@ -382,8 +382,8 @@ def reservation():
     freshness = heartbeat_payload(heartbeat)
 
     notice = (
-        "복제 신호 이후의 예약·변경 사항은 "
-        "반영되지 않았을 수 있습니다."
+        "최근 예약하거나 변경한 내역은 "
+        "반영까지 시간이 걸릴 수 있습니다."
     )
 
     # 일치하는 예약이 없을 경우
@@ -393,7 +393,10 @@ def reservation():
             success=True,
             found=False,
             message="조회된 예약이 없습니다",
-            notice="기준 시각 이후 접수 가능, 추가 확인 필요",
+            notice=(
+                "예약번호를 다시 확인해 주세요. "
+                "최근 접수된 예약은 아직 반영되지 않았을 수 있습니다."
+            ),
             heartbeat=freshness
         )
 
