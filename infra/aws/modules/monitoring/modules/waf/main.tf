@@ -34,7 +34,7 @@ variable "rate_limit" {
 }
 
 resource "aws_wafv2_web_acl" "booking" {
-  name  = var.name
+  name  = var.project_name
   scope = "CLOUDFRONT"
 
   # 규칙 평가 후 차단 등의 최종 결정이 없으면 정상 요청으로 통과시킨다.
@@ -68,7 +68,7 @@ resource "aws_wafv2_web_acl" "booking" {
 
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name                = "${var.name}-common"
+      metric_name                = "${var.project_name}-common"
       sampled_requests_enabled   = false
     }
   }
@@ -92,7 +92,7 @@ resource "aws_wafv2_web_acl" "booking" {
 
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name                = "${var.name}-known-bad-inputs"
+      metric_name                = "${var.project_name}-known-bad-inputs"
       sampled_requests_enabled   = false
     }
   }
@@ -124,7 +124,7 @@ resource "aws_wafv2_web_acl" "booking" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "${var.name}-rate-limit"
+        metric_name                = "${var.project_name}-rate-limit"
         sampled_requests_enabled   = false
       }
     }
@@ -133,7 +133,7 @@ resource "aws_wafv2_web_acl" "booking" {
   # Web ACL 전체 지표를 CloudWatch에 기록한다. (요청 본문/헤더 샘플링은 개인정보 및 비용 관리를 위해 비활성화)
   visibility_config {
     cloudwatch_metrics_enabled = true
-    metric_name                = var.name
+    metric_name                = var.project_name
     sampled_requests_enabled   = false
   }
 }
