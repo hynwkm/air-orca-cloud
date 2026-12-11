@@ -14,3 +14,15 @@ variable "callback_urls" {
   description = "Allowed callback URLs"
   type        = list(string)
 }
+
+
+variable "password_policy" {
+  description = "Password policy configuration"
+  type = object({
+    minimum_length    = number
+    require_lowercase = bool
+    require_uppercase = bool
+    require_numbers   = bool
+    require_symbols   = bool
+  })
+}

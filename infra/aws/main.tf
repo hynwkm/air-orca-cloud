@@ -133,6 +133,20 @@ module "cognito" {
     var.domain_name != "" ? "https://${var.domain_name}/" : "",
     "https://${module.cloudfront.cloudfront_domain_name}/"
   ])
+
+  password_policy = var.environment == "prod" ? {
+    minimum_length    = 8
+    require_lowercase = true
+    require_uppercase = fakse
+    require_numbers   = true
+    require_symbols   = false
+    } : {
+    minimum_length    = 6
+    require_lowercase = false
+    require_uppercase = false
+    require_numbers   = false
+    require_symbols   = false
+  }
 }
 
 module "api_gateway" {

@@ -1,12 +1,11 @@
 # 이메일 기반 회원가입 및 사용자 인증 정책
 resource "aws_cognito_user_pool" "users" {
-  name                = "${var.project_name}-user-pool"
-  user_pool_tier      = "ESSENTIALS"
-  username_attributes = ["email"]
+  name           = "${var.project_name}-user-pool"
+  user_pool_tier = "ESSENTIALS"
 
+
+  username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
-  mfa_configuration        = "OFF"
-  deletion_protection      = "INACTIVE"
 
   # 이메일 로그인 시 대소문자를 구분하지 않는다.
   username_configuration {
@@ -19,11 +18,11 @@ resource "aws_cognito_user_pool" "users" {
   }
 
   password_policy {
-    minimum_length                   = 8
-    require_lowercase                = true
-    require_uppercase                = true
-    require_numbers                  = true
-    require_symbols                  = true
+    minimum_length                   = var.password_policy.minimum_length
+    require_lowercase                = var.password_policy.require_lowercase
+    require_uppercase                = var.password_policy.require_uppercase
+    require_numbers                  = var.password_policy.require_numbers
+    require_symbols                  = var.password_policy.require_symbols
     temporary_password_validity_days = 7
   }
 
