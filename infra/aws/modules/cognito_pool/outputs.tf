@@ -11,10 +11,10 @@ output "user_pool_id" {
 
 # S3 모듈: JWT 토큰 발급자 검증에 사용
 output "issuer" {
-  value = "https://cognito-idp.${data.aws_region.current.name}.amazonaws.com/${aws_cognito_user_pool.users.id}"
+  value = "https://cognito-idp.${data.aws_region.current.region}.amazonaws.com/${aws_cognito_user_pool.users.id}"
 }
 
 # S3 모듈: Cognito 관리형 로그인 연결에 사용
 output "domain_url" {
-  value = "https://${aws_cognito_user_pool_domain.login.domain}.auth.${data.aws_region.current.name}.amazoncognito.com"
+  value = "https://${aws_cognito_user_pool_domain.login.domain}.auth.${data.aws_region.current.region}.amazoncognito.com"
 }

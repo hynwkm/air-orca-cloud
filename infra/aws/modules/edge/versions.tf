@@ -8,7 +8,7 @@ terraform {
       # Terraform Registry에서 내려받을 Provider의 공급처와 이름.
       source = "hashicorp/aws"
       # 부모에게서 별칭 AWS Provider도 전달받을 수 있도록 선언한다.
-      configuration_aliases = [aws.virginia]
+      configuration_aliases = [aws.use1]
     }
     # 해당 Provider의 공급처와 필요 조건을 정의한다.
     random = {

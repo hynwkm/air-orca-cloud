@@ -16,7 +16,7 @@ resource "aws_lambda_function" "lambda" {
 
   for_each = var.functions
 
-  layers = [aws_lambda_layer_version.common_dependencies]
+  layers = [aws_lambda_layer_version.common_dependencies.arn]
 
   function_name = "${var.project_name}-${replace(each.key, "_", "-")}"
   role          = local.lambda_role_arns[each.key]

@@ -52,7 +52,7 @@ module "acm" {
   source = "./modules/acm"
 
   providers = {
-    aws = aws.virginia
+    aws = aws.use1
   }
 
   domain_name = var.domain_name
@@ -132,7 +132,7 @@ module "cognito" {
   password_policy = var.environment == "prod" ? {
     minimum_length    = 8
     require_lowercase = true
-    require_uppercase = fakse
+    require_uppercase = false
     require_numbers   = true
     require_symbols   = false
     } : {
@@ -152,7 +152,7 @@ module "cognito_client" {
 
   callback_urls = compact([
     var.domain_name != "" ? "https://${var.domain_name}/" : "",
-    "https://${module.cloudfront.cloudfront_domain_name}/"
+    "https://${module.cloudfront.domain_name}/"
   ])
 }
 module "api_gateway" {
@@ -187,10 +187,10 @@ resource "aws_s3_object" "index" {
 
 resource "aws_s3_object" "css" {
   bucket = module.s3.bucket_name
-  key    = "index.css"
+  key    = "styles.css"
 
-  source       = "${local.frontend_dir}/index.css"
-  source_hash  = filemd5("${local.frontend_dir}/index.css")
+  source       = "${local.frontend_dir}/styles.css"
+  source_hash  = filemd5("${local.frontend_dir}/styles.css")
   content_type = "text/css; charset=utf-8"
 
   cache_control = "no-cache, no-store, must-revalidate"

@@ -47,11 +47,3 @@ resource "aws_cognito_user_pool_domain" "login" {
   managed_login_version = 2
 }
 
-# 관리형 로그인 화면에 기본 Cognito 브랜딩을 적용한다.
-resource "aws_cognito_managed_login_branding" "web" {
-  user_pool_id                = aws_cognito_user_pool.users.id
-  client_id                   = aws_cognito_user_pool_client.web.id
-  use_cognito_provided_values = true
-
-  depends_on = [aws_cognito_user_pool_domain.login]
-}

@@ -36,3 +36,12 @@ resource "aws_cognito_user_pool_client" "web" {
     refresh_token = "days"
   }
 }
+
+
+# 관리형 로그인 화면에 기본 Cognito 브랜딩을 적용한다.
+resource "aws_cognito_managed_login_branding" "web" {
+  user_pool_id                = var.user_pool_id
+  client_id                   = aws_cognito_user_pool_client.web.id
+  use_cognito_provided_values = true
+
+}
