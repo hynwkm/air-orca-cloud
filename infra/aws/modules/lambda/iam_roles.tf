@@ -1,7 +1,7 @@
 # IAM Role for Search Flight Function
 
 resource "aws_iam_role" "search_flights" {
-  name = "airline-search-flights-lambda-role"
+  name = "${var.project_name}-search-flights-lambda-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -18,7 +18,7 @@ resource "aws_iam_role" "search_flights" {
 }
 
 resource "aws_iam_role_policy" "search_flights" {
-  name = "airline-search-flights-policy"
+  name = "${var.project_name}-search-flights-policy"
   role = aws_iam_role.search_flights.id
 
   policy = jsonencode({
@@ -53,7 +53,7 @@ resource "aws_iam_role_policy_attachment" "search_flights" {
 # IAM Role for Get Seat Availability Function
 
 resource "aws_iam_role" "get_seat_availability" {
-  name = "airline-get-seat-availability-lambda-role"
+  name = "${var.project_name}-get-seat-availability-lambda-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -70,7 +70,7 @@ resource "aws_iam_role" "get_seat_availability" {
 }
 
 resource "aws_iam_role_policy" "get_seat_availability" {
-  name = "airline-get-seat-availability-policy"
+  name = "${var.project_name}-get-seat-availability-policy"
   role = aws_iam_role.get_seat_availability.id
 
   policy = jsonencode({
@@ -95,7 +95,7 @@ resource "aws_iam_role_policy_attachment" "get_seat_availability" {
 # IAM Role for Create Reservation Function
 
 resource "aws_iam_role" "create_reservation" {
-  name = "airline-create-reservation-lambda-role"
+  name = "${var.project_name}-create-reservation-lambda-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -112,7 +112,7 @@ resource "aws_iam_role" "create_reservation" {
 }
 
 resource "aws_iam_role_policy" "create_reservation" {
-  name = "airline-create-reservation-policy"
+  name = "${var.project_name}-create-reservation-policy"
   role = aws_iam_role.create_reservation.id
 
   policy = jsonencode({
@@ -138,7 +138,7 @@ resource "aws_iam_role_policy_attachment" "create_reservation" {
 # IAM Role for Process Reservation Function
 
 resource "aws_iam_role" "process_reservation" {
-  name = "airline-process-reservation-lambda-role"
+  name = "${var.project_name}-process-reservation-lambda-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -155,7 +155,7 @@ resource "aws_iam_role" "process_reservation" {
 }
 
 resource "aws_iam_role_policy" "process_reservation" {
-  name = "airline-process-reservation-policy"
+  name = "${var.project_name}-process-reservation-policy"
   role = aws_iam_role.process_reservation.id
 
   policy = jsonencode({
@@ -190,7 +190,7 @@ resource "aws_iam_role_policy_attachment" "process_reservation" {
 # IAM Role for Invoke Payment Function
 
 resource "aws_iam_role" "handle_payment" {
-  name = "airline-handle-payment-lambda-role"
+  name = "${var.project_name}-handle-payment-lambda-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -207,7 +207,7 @@ resource "aws_iam_role" "handle_payment" {
 }
 
 resource "aws_iam_role_policy" "handle_payment" {
-  name = "airline-handle-payment-policy"
+  name = "${var.project_name}-handle-payment-policy"
   role = aws_iam_role.handle_payment.id
 
   policy = jsonencode({

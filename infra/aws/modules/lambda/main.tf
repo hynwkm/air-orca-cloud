@@ -18,7 +18,7 @@ resource "aws_lambda_function" "lambda" {
 
   layers = [aws_lambda_layer_version.common_dependencies]
 
-  function_name = "airline-${replace(each.key, "_", "-")}"
+  function_name = "${var.project_name}-${replace(each.key, "_", "-")}"
   role          = local.lambda_role_arns[each.key]
   handler       = each.value.handler
   runtime       = var.runtime
@@ -54,7 +54,7 @@ resource "aws_lambda_event_source_mapping" "process_reservation" {
 }
 
 resource "aws_lambda_layer_version" "common_dependencies" {
-  layer_name          = "airline-common-dependencies"
+  layer_name          = "${var.project_name}-common-dependencies"
   filename            = var.common_layer_package
   source_code_hash    = filebase64sha256(var.common_layer_package)
   compatible_runtimes = [var.runtime]
