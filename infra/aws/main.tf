@@ -124,15 +124,10 @@ module "cloudfront" {
 }
 
 module "cognito" {
-  source = "./modules/cognito"
+  source = "./modules/cognito_pool"
 
   project_name  = var.project_name
   domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
-
-  callback_urls = compact([
-    var.domain_name != "" ? "https://${var.domain_name}/" : "",
-    "https://${module.cloudfront.cloudfront_domain_name}/"
-  ])
 
   password_policy = var.environment == "prod" ? {
     minimum_length    = 8
@@ -149,6 +144,17 @@ module "cognito" {
   }
 }
 
+module "cognito_client" {
+  source = "./modules/cognito_client"
+
+  domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
+  user_pool_id  = module.cognito.user_pool_id
+
+  callback_urls = compact([
+    var.domain_name != "" ? "https://${var.domain_name}/" : "",
+    "https://${module.cloudfront.cloudfront_domain_name}/"
+  ])
+}
 module "api_gateway" {
   source = "./modules/api_gateway"
 
