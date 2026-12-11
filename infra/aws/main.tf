@@ -2,17 +2,12 @@ resource "random_id" "unique_suffix" {
   byte_length = 4
 }
 
-locals {
-  lambda_timeout_seconds = 30
-}
-
 module "vpc" {
   source = "./modules/vpc"
 
   # General
   project_name = var.project_name
   vpc_cidr     = var.vpc_cidr
-
   # AZ Count
   availability_zone_count = var.availability_zone_count
 
@@ -25,6 +20,21 @@ module "vpc" {
   onprem_replication_cidrs   = var.onprem_replication_cidrs
 }
 
+module "sqs" {
+  source = "./modules/sqs" # i don't think these actually need anything to exist no real variables.tf
+
+  project_name           = var.project_name
+  lambda_timeout_seconds = local.lambda_timeout_seconds
+
+}
+
+module "s3" {
+  source = "./modules/s3"
+
+  bucket_name_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
+  force_destroy      = var.environment != "prod" ? true : false
+}
+
 module "waf" {
   source = "./modules/monitoring/modules/waf"
 
@@ -35,6 +45,67 @@ module "waf" {
   project_name = var.project_name
 
   enforce_rules = false
+}
+
+module "acm" {
+  count  = var.domain_name != "" ? 1 : 0
+  source = "./modules/acm"
+
+  providers = {
+    aws = aws.virginia
+  }
+
+  domain_name = var.domain_name
+  zone_id     = data.aws_route53_zone.main[0].zone_id
+}
+
+module "lambdas" {
+  source = "./modules/lambda"
+
+  project_name = var.project_name
+  environment  = var.environment
+
+  runtime              = var.lambda_runtime
+  common_layer_package = "${local.build_dir}/common-layer.zip" #  maybe this should be in tfvar?
+
+  private_subnet_ids        = module.vpc.private_subnet_ids #  this shuld use the module's so it's fine
+  lambda_security_group_ids = module.vpc.lambda_security_group_ids
+
+  elasticache_cache_arn = module.elasticache.cache_arn
+  elasticache_user_arn  = module.elasticache.user_arn
+  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
+
+  reservation_queue_arn = module.sqs.reservation_queue_arn
+
+  functions = {
+    search_flights = { # i think these should just be here, not in tfvar, since it's part of code
+      handler                        = "com.airorca.SearchFlightsHandler::handleRequest"
+      deployment_package             = "${local.build_dir}/search-flights.jar"
+      reserved_concurrent_executions = 5
+    }
+
+    get_seat_availability = {
+      handler            = "com.airorca.GetSeatAvailabilityHandler::handleRequest"
+      deployment_package = "${local.build_dir}/get-seat-availability.jar"
+    }
+
+    create_reservation = {
+      handler            = "com.airorca.CreateReservationHandler::handleRequest"
+      deployment_package = "${local.build_dir}/create-reservation.jar"
+    }
+
+    process_reservation = {
+      handler            = "com.airorca.ProcessReservationHandler::handleRequest"
+      deployment_package = "${local.build_dir}/process-reservation.jar"
+      timeout            = local.lambda_timeout_seconds
+    }
+
+    handle_payment = {
+      handler            = "com.airorca.HandlePaymentHandler::handleRequest"
+      deployment_package = "${local.build_dir}/handle-payment.jar"
+      timeout            = local.lambda_timeout_seconds
+    }
+  }
 }
 
 module "cloudfront" {
@@ -52,30 +123,16 @@ module "cloudfront" {
   waf_web_acl_arn = module.waf.web_acl_arn
 }
 
-
-
-# 사용자 지정 도메인이 있을 때만 인증서 발급
-module "acm" {
-  count  = var.domain_name != "" ? 1 : 0
-  source = "./modules/acm"
-
-  providers = {
-    aws = aws.virginia
-  }
-
-  domain_name = var.domain_name
-  zone_id     = data.aws_route53_zone.main[0].zone_id
-}
-
-# 웹사이트 주소를 콜백 URL로 전달해 인증 모듈을 호출한다.
 module "cognito" {
   source = "./modules/cognito"
 
   project_name  = var.project_name
   domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
-  callback_urls = [
+
+  callback_urls = compact([
+    var.domain_name != "" ? "https://${var.domain_name}/" : "",
     "https://${module.cloudfront.cloudfront_domain_name}/"
-  ]
+  ])
 }
 
 module "api_gateway" {
@@ -92,59 +149,52 @@ module "api_gateway" {
   cognito_user_pool_arn = module.cognito.user_pool_arn
 }
 
-module "lambdas" {
-  source = "./modules/lambda"
-
-  project_name = var.project_name
-  environment  = var.environment
-
-  runtime              = var.lambda_runtime
-  common_layer_package = "${path.root}/../../build/common-layer.zip" #  maybe this should be in tfvar?
-
-  private_subnet_ids        = module.vpc.private_subnet_ids #  this shuld use the module's so it's fine
-  lambda_security_group_ids = module.vpc.lambda_security_group_ids
-
-  elasticache_cache_arn = module.elasticache.cache_arn
-  elasticache_user_arn  = module.elasticache.user_arn
-  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
-
-  reservation_queue_arn = module.sqs.reservation_queue_arn
-
-  functions = {
-    search_flights = { # i think these should just be here, not in tfvar, since it's part of code
-      handler                        = "com.airorca.SearchFlightsHandler::handleRequest"
-      deployment_package             = "${path.root}/../../build/search-flights.jar"
-      reserved_concurrent_executions = 5
-    }
-
-    get_seat_availability = {
-      handler            = "com.airorca.GetSeatAvailabilityHandler::handleRequest"
-      deployment_package = "${path.root}/../../build/get-seat-availability.jar"
-    }
-
-    create_reservation = {
-      handler            = "com.airorca.CreateReservationHandler::handleRequest"
-      deployment_package = "${path.root}/../../build/create-reservation.jar"
-    }
-
-    process_reservation = {
-      handler            = "com.airorca.ProcessReservationHandler::handleRequest"
-      deployment_package = "${path.root}/../../build/process-reservation.jar"
-      timeout            = local.lambda_timeout_seconds
-    }
-
-    handle_payment = {
-      handler            = "com.airorca.HandlePaymentHandler::handleRequest"
-      deployment_package = "${path.root}/../../build/handle-payment.jar"
-      timeout            = local.lambda_timeout_seconds
-    }
-  }
+resource "aws_s3_bucket_policy" "cloudfront" {
+  bucket = module.s3.bucket_name
+  policy = data.aws_iam_policy_document.s3_access.json
 }
 
-module "sqs" {
-  source = "./modules/sqs" # i don't think these actually need anything to exist no real variables.tf
+resource "aws_s3_object" "index" {
+  bucket = module.s3.bucket_name
+  key    = "index.html"
 
-  project_name           = var.project_name
-  lambda_timeout_seconds = local.lambda_timeout_seconds
+  source       = "${local.frontend_dir}/index.html"
+  source_hash  = filemd5("${local.frontend_dir}/index.html")
+  content_type = "text/html; charset=utf-8"
 
+  cache_control = "no-cache, no-store, must-revalidate"
 }
+
+resource "aws_s3_object" "css" {
+  bucket = module.s3.bucket_name
+  key    = "index.css"
+
+  source       = "${local.frontend_dir}/index.css"
+  source_hash  = filemd5("${local.frontend_dir}/index.css")
+  content_type = "text/css; charset=utf-8"
+
+  cache_control = "no-cache, no-store, must-revalidate"
+}
+
+resource "aws_s3_object" "config" {
+  bucket = module.s3.bucket_name
+  key    = "config.json"
+
+  content      = local.frontend_config
+  source_hash  = sha256(local.frontend_config)
+  content_type = "application/json; charset=utf-8"
+
+  cache_control = "no-cache, no-store, must-revalidate"
+}
+
+
+
+
+
+
+
+
+
+
+
+
