@@ -22,3 +22,16 @@ output "lambda_security_group_id" {
 output "web_acl_arn" {
   value = module.waf.web_acl_arn
 }
+
+# site-to-site VPN
+output "vpn_connection_id" {
+  value = module.vpc.vpn_connection_id
+}
+
+output "vpn_tunnel_public_ips" {
+  value = module.vpc.vpn_tunnel_public_ips
+}
+
+output "aurora_writer_endpoint" {
+  value = module.db.writer_endpoint
+}

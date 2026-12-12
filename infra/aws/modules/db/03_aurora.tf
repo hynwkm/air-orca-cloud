@@ -35,6 +35,13 @@ resource "aws_rds_cluster_parameter_group" "db" {
     name  = "log_output"
     value = "FILE"
   }
+
+  # binlog 파라미터 추가
+  parameter {
+    name         = "binlog_format"
+    value        = "ROW"
+    apply_method = "pending-reboot"
+  }
 }
 
 
