@@ -40,6 +40,7 @@ datasources:
 
   # 서울 리전 AWS 지표·알람 (API Gateway, Lambda, SQS FIFO/DLQ, Aurora, RDS Proxy)
   - name: CloudWatch (Seoul)
+    uid: orca-cw-seoul
     type: cloudwatch
     access: proxy
     editable: true
