@@ -12,6 +12,11 @@ module "vpc" {
 
   # DB Subnet Group은 DB 모듈에서 관리한다.
   create_db_subnet_group = false
+
+  # site-to-site VPN 설정
+  enable_vpn                 = var.enable_vpn
+  customer_gateway_public_ip = var.customer_gateway_public_ip
+  onprem_replication_cidrs   = var.onprem_replication_cidrs
 }
 
 # Aurora와 RDS Proxy는 공통 VPC의 네트워크를 사용한다.
