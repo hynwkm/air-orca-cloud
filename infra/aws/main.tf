@@ -12,6 +12,17 @@ module "vpc" {
 
   # DB Subnet Group은 DB 모듈에서 관리한다.
   create_db_subnet_group = false
+
+  # site-to-site VPN 설정
+  enable_vpn                 = var.enable_vpn
+  customer_gateway_public_ip = var.customer_gateway_public_ip
+  onprem_replication_cidrs   = var.onprem_replication_cidrs
+
+  # Secrets Manager 접근 경로 추가
+  interface_endpoints = [
+  "secretsmanager",
+  "sqs"
+  ]
 }
 
 # Aurora와 RDS Proxy는 공통 VPC의 네트워크를 사용한다.
@@ -88,9 +99,37 @@ module "lambdas" {
   private_subnet_ids        = module.vpc.private_app_subnet_ids
   lambda_security_group_ids = module.vpc.lambda_security_group_ids
 
-  elasticache_cache_arn = module.elasticache.cache_arn
-  elasticache_user_arn  = module.elasticache.user_arn
-  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
+  # elasticache_cache_arn = module.elasticache.cache_arn
+  # elasticache_user_arn  = module.elasticache.user_arn
+  # rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
+
+
+  db_connections = {
+    search_flights = {
+      host       = module.db.proxy_reader_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.read
+    }
+  
+    get_seat_availability = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.read
+    }
+  
+    process_reservation = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.write
+    }
+  
+    handle_payment = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.write
+    }
+  }
+
 
   reservation_queue_arn = module.sqs.reservation_queue_arn
 

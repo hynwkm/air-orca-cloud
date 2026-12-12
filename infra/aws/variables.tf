@@ -30,6 +30,23 @@ variable "db_password" {
   ephemeral   = true
 }
 
+# site-to-site VPN 설정
+variable "enable_vpn" {
+  type    = bool
+  default = true
+}
+
+# VPN 장비의 외부 공인 IPv4
+variable "customer_gateway_public_ip" {
+  type    = string
+  default = ""
+}
+
+variable "onprem_replication_cidrs" {
+  type    = set(string)
+  default = ["172.16.10.100/32"]
+}
+
 # 도메인 설정
 variable "domain_name" {
   description = "웹 서비스 도메인"

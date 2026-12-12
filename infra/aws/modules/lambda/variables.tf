@@ -36,20 +36,15 @@ variable "lambda_security_group_ids" {
   type        = list(string)
 }
 
-# Database and cache access
-variable "elasticache_cache_arn" {
-  description = "ElastiCache ARN"
-  type        = string
-}
+# Database
+variable "db_connections" {
+  description = "DB를 사용하는 Lambda별 Proxy 주소와 Secret ARN"
 
-variable "elasticache_user_arn" {
-  description = "Elasticache user ARN"
-  type        = string
-}
-
-variable "rds_proxy_db_user_arn" {
-  description = "RDS Proxy db user ARN for IAM auth"
-  type        = string
+  type = map(object({
+    host       = string
+    database   = string
+    secret_arn = string
+  }))
 }
 
 # Messaging
