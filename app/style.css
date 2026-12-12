@@ -1,6 +1,3 @@
-
-/* ========================================
-   1. CSS RESET
 :root {
   --navy: #123653;
   --blue: #006ba5;
@@ -9,8 +6,7 @@
   --bg: #f4f7fa;
 }
 
-/* ========================================
-   3. GLOBAL STYLES
+body {
   color: #17334b;
   background: white;
   line-height: 1.5;
@@ -98,16 +94,12 @@ table {
   border-collapse: collapse;
 }
 
-/* ========================================
-   4. COMMON LAYOUT
 .wrap {
   max-width: 1200px;
   margin: auto;
   padding: 0 24px;
 }
 
-/* ========================================
-   5. HEADER
 .top {
   border-bottom: 1px solid #e8edf2;
 }
@@ -183,8 +175,7 @@ table {
   color: var(--blue);
 }
 
-/* ========================================
-   6. HERO SECTION
+.hero {
   color: white;
   min-height: 365px;
 }
@@ -222,8 +213,6 @@ table {
   letter-spacing: 3px;
 }
 
-/* ========================================
-   7. BOOKING SECTION
 .booking {
   position: relative;
   margin: -88px auto 0;
@@ -253,7 +242,7 @@ table {
   font-weight: bold;
 }
 
-.tab[aria-selected=true] {
+.tab[aria-selected="true"] {
   color: var(--blue);
   background: white;
   box-shadow: inset 0 -3px var(--blue);
@@ -366,8 +355,6 @@ table {
   background: #fff0f0;
 }
 
-/* ========================================
-   8. DESTINATIONS AND ROUTES
 .section {
   padding-top: 48px;
   padding-bottom: 8px;
@@ -496,8 +483,7 @@ table {
   font-weight: 700;
 }
 
-/* ========================================
-   9. SERVICES AND MEMBERSHIP
+.services {
   border: 1px solid var(--line);
   border-radius: 13px;
   overflow: hidden;
@@ -564,8 +550,4 @@ table {
   border-radius: 20px;
   padding: 5px 12px;
   white-space: nowrap;
-}
-
-/* ========================================
-   10. FLIGHT RESULTS
 }
