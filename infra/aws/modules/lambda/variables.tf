@@ -36,17 +36,7 @@ variable "lambda_security_group_ids" {
   type        = list(string)
 }
 
-# Database and cache access
-variable "elasticache_cache_arn" {
-  description = "ElastiCache ARN"
-  type        = string
-}
-
-variable "elasticache_user_arn" {
-  description = "Elasticache user ARN"
-  type        = string
-}
-
+# Database
 variable "rds_proxy_db_user_arn" {
   description = "RDS Proxy db user ARN for IAM auth"
   type        = string
