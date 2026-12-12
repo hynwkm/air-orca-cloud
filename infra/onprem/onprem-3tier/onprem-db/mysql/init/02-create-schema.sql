@@ -353,6 +353,80 @@ CREATE TABLE IF NOT EXISTS replication_heartbeat (
 
 
 -- ============================================================
+-- 7. booking_request
+-- SQS 비동기 예약 요청 및 처리 결과 관리
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS booking_request (
+    request_id VARCHAR(64) NOT NULL
+        COMMENT '예약 요청 식별 키',
+
+    cognito_sub VARCHAR(128) NOT NULL
+        COMMENT '인증된 예약 요청 소유자',
+
+    request_hash BINARY(32) NOT NULL
+        COMMENT '요청 내용 SHA-256 해시',
+
+    confirmation_token_hash BINARY(32) NOT NULL
+        COMMENT '결과 조회용 토큰 SHA-256 해시',
+
+    status ENUM(
+        'PENDING',
+        'CONFIRMED',
+        'SEAT_CONFLICT',
+        'FAILED'
+    ) NOT NULL DEFAULT 'PENDING'
+        COMMENT '비동기 예약 처리 상태',
+
+    reservation_id BIGINT UNSIGNED NULL
+        COMMENT '예약 확정 시 생성된 예약 ID',
+
+    result_data JSON NULL
+        COMMENT '예약 처리 결과 및 오류 정보',
+
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+        COMMENT '예약 요청 최초 기록 UTC 시각',
+
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+        ON UPDATE CURRENT_TIMESTAMP(6)
+        COMMENT '예약 요청 최종 수정 UTC 시각',
+
+    -- 같은 사용자의 동일 예약 요청 중복 생성 방지
+    PRIMARY KEY (
+        cognito_sub,
+        request_id
+    ),
+
+    -- 결과 조회용 토큰 중복 방지
+    UNIQUE KEY uk_booking_request_token (
+        confirmation_token_hash
+    ),
+
+    -- 하나의 확정 예약은 하나의 요청에만 연결
+    UNIQUE KEY uk_booking_request_reservation (
+        reservation_id
+    ),
+
+    -- 처리 대기 및 실패 요청 조회
+    INDEX idx_booking_request_status_updated (
+        status,
+        updated_at
+    ),
+
+    -- 예약 확정 시 실제 예약 원장과 연결
+    CONSTRAINT fk_booking_request_reservation
+        FOREIGN KEY (reservation_id)
+        REFERENCES reservation (reservation_id)
+        ON UPDATE RESTRICT
+        ON DELETE RESTRICT
+
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_unicode_ci
+  COMMENT='SQS 비동기 예약 요청 및 처리 결과';
+
+
+-- ============================================================
 -- 초기 스키마 생성 완료
 -- ============================================================
 
