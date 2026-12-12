@@ -22,6 +22,11 @@ output "private_db_subnet_ids" {
   value = [for k in sort(keys(aws_subnet.db)) : aws_subnet.db[k].id]
 }
 
+# Aurora 모듈: DB 서브넷에 대응하는 가용 영역
+output "db_availability_zones" {
+  value = [for k in sort(keys(aws_subnet.db)) : aws_subnet.db[k].availability_zone]
+}
+
 output "db_subnet_group_name" {
   value = aws_db_subnet_group.main.name
 }
@@ -37,4 +42,8 @@ output "vpn_tunnel_public_ips" {
     aws_vpn_connection.onprem[0].tunnel1_address,
     aws_vpn_connection.onprem[0].tunnel2_address
   ] : []
+}
+
+output "vpn_connection_id" {
+  value = var.enable_vpn ? aws_vpn_connection.onprem[0].id : null
 }

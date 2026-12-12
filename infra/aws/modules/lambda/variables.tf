@@ -45,15 +45,15 @@ variable "lambda_security_group_ids" {
 }
 
 # ElastiCache 모듈 출력: 캐시 접근 및 인증 설정 
-variable "elasticache_cache_arn" {
-  description = "ElastiCache ARN"
-  type        = string
-}
+# variable "elasticache_cache_arn" {
+#   description = "ElastiCache ARN"
+#   type        = string
+# }
 
-variable "elasticache_user_arn" {
-  description = "Elasticache user ARN"
-  type        = string
-}
+# variable "elasticache_user_arn" {
+#   description = "Elasticache user ARN"
+#   type        = string
+# }
 
 # Database
 variable "db_connections" {

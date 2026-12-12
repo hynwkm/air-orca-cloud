@@ -21,7 +21,7 @@ module "vpc" {
 }
 
 module "sqs" {
-  source = "./modules/sqs" # i don't think these actually need anything to exist no real variables.tf
+  source = "./modules/sqs"
 
   project_name           = var.project_name
   lambda_timeout_seconds = local.lambda_timeout_seconds
@@ -44,7 +44,7 @@ module "db" {
   }
 
   private_db_subnet_ids       = module.vpc.private_db_subnet_ids
-  db_availability_zones       = module.vpc.network_config.availability_zones
+  db_availability_zones       = module.vpc.db_availability_zones
   aurora_security_group_id    = module.vpc.aurora_security_group_id
   rds_proxy_security_group_id = module.vpc.rds_proxy_security_group_id
   db_password                 = var.db_password
@@ -81,13 +81,13 @@ module "lambdas" {
   environment  = var.environment
 
   runtime              = var.lambda_runtime
-  common_layer_package = "${local.build_dir}/common-layer.zip" #  maybe this should be in tfvar?
+  common_layer_package = "${local.build_dir}/common-layer.zip"
 
-  private_subnet_ids        = module.vpc.private_subnet_ids #  this shuld use the module's so it's fine
+  private_subnet_ids        = module.vpc.private_subnet_ids
   lambda_security_group_ids = module.vpc.lambda_security_group_ids
 
-  elasticache_cache_arn = module.elasticache.cache_arn
-  elasticache_user_arn  = module.elasticache.user_arn
+  # elasticache_cache_arn = module.elasticache.cache_arn
+  # elasticache_user_arn  = module.elasticache.user_arn
 
 
   db_connections = {
@@ -120,7 +120,7 @@ module "lambdas" {
   reservation_queue_arn = module.sqs.reservation_queue_arn
 
   functions = {
-    search_flights = { # i think these should just be here, not in tfvar, since it's part of code
+    search_flights = {
       handler                        = "com.airorca.SearchFlightsHandler::handleRequest"
       deployment_package             = "${local.build_dir}/search-flights.jar"
       reserved_concurrent_executions = 5
@@ -232,7 +232,7 @@ resource "aws_s3_object" "css" {
   key    = "styles.css"
 
   source       = "${local.frontend_dir}/styles.css"
-  source_hash  = filemd5("${local.frontend_dir}/styles.css")
+  source_hash  = filemd5("${local.frontend_dir}/style.css")
   content_type = "text/css; charset=utf-8"
 
   cache_control = "no-cache, no-store, must-revalidate"
