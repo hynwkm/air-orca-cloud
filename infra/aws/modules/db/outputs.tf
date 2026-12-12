@@ -10,3 +10,24 @@ output "app_secret_arns" {
 output "database_name" {
   value = aws_rds_cluster.db.database_name
 }
+
+# RDS Proxy Writer / 예약 처리 목적
+output "proxy_writer_endpoint" {
+  value = aws_db_proxy.orca.endpoint
+}
+
+
+# RDS Proxy Reader / 검색 목적
+output "proxy_reader_endpoint" {
+  value = aws_db_proxy_endpoint.reader.endpoint
+}
+
+
+# 클러스터 접속 주소 / 장애 시 승격될 경우 대비
+output "writer_endpoint" {
+  value = aws_rds_cluster.db.endpoint
+}
+
+output "reader_endpoint" {
+  value = aws_rds_cluster.db.reader_endpoint
+}

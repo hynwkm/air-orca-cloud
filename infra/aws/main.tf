@@ -35,6 +35,21 @@ module "s3" {
   force_destroy      = var.environment != "prod" ? true : false
 }
 
+# Aurora와 RDS Proxy는 공통 VPC의 네트워크를 사용한다.
+module "db" {
+  source = "./modules/db"
+
+  providers = {
+    aws = aws
+  }
+
+  private_db_subnet_ids       = module.vpc.private_db_subnet_ids
+  db_availability_zones       = module.vpc.network_config.availability_zones
+  aurora_security_group_id    = module.vpc.aurora_security_group_id
+  rds_proxy_security_group_id = module.vpc.rds_proxy_security_group_id
+  db_password                 = var.db_password
+}
+
 module "waf" {
   source = "./modules/monitoring/modules/waf"
 
@@ -73,7 +88,34 @@ module "lambdas" {
 
   elasticache_cache_arn = module.elasticache.cache_arn
   elasticache_user_arn  = module.elasticache.user_arn
-  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
+
+
+  db_connections = {
+    search_flights = {
+      host       = module.db.proxy_reader_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.read
+    }
+
+    get_seat_availability = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.read
+    }
+
+    process_reservation = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.write
+    }
+
+    handle_payment = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.write
+    }
+  }
+
 
   reservation_queue_arn = module.sqs.reservation_queue_arn
 

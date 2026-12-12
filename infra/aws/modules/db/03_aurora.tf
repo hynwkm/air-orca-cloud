@@ -5,8 +5,6 @@ data "aws_rds_engine_version" "mysql" {
   latest                 = true
 }
 
-
-
 # Aurora MySQL 감사 로그 설정
 resource "aws_rds_cluster_parameter_group" "db" {
   name   = "air-orca-cluster-parameter-group"
@@ -35,6 +33,13 @@ resource "aws_rds_cluster_parameter_group" "db" {
     name  = "log_output"
     value = "FILE"
   }
+
+  # binlog 파라미터 추가
+  parameter {
+    name         = "binlog_format"
+    value        = "ROW"
+    apply_method = "pending-reboot"
+  }
 }
 
 
@@ -61,7 +66,7 @@ resource "aws_rds_cluster" "db" {
   master_password_wo_version = 1
 
   db_subnet_group_name    = aws_db_subnet_group.db.name
-  vpc_security_group_ids  = [aws_security_group.db.id]
+  vpc_security_group_ids  = [var.aurora_security_group_id]
   backup_retention_period = 7
 
 
@@ -104,10 +109,10 @@ resource "aws_rds_cluster_instance" "first" {
   engine              = aws_rds_cluster.db.engine
   engine_version      = aws_rds_cluster.db.engine_version
   instance_class      = "db.t4g.medium"
-  availability_zone   = aws_subnet.a.availability_zone
+  availability_zone   = var.db_availability_zones[0]
   publicly_accessible = false
 
-  auto_minor_version_upgrade = true   # 자동 업데이트
+  auto_minor_version_upgrade = true # 자동 업데이트
 }
 
 # Reader / 읽기와 장애 시 승격
@@ -124,21 +129,14 @@ resource "aws_rds_cluster_instance" "second" {
   engine              = aws_rds_cluster.db.engine
   engine_version      = aws_rds_cluster.db.engine_version
   instance_class      = "db.t4g.medium"
-  availability_zone   = aws_subnet.c.availability_zone
+  availability_zone   = var.db_availability_zones[1]
   publicly_accessible = false
 
-  auto_minor_version_upgrade = true   # 자동 업데이트
+  auto_minor_version_upgrade = true # 자동 업데이트
 
 
   # 첫 번째 인스턴스가 만들어진 뒤 생성
   depends_on = [aws_rds_cluster_instance.first]
 }
 
-# 클러스터 접속 주소 / 장애 시 승격될 경우 대비
-output "writer_endpoint" {
-  value = aws_rds_cluster.db.endpoint
-}
 
-output "reader_endpoint" {
-  value = aws_rds_cluster.db.reader_endpoint
-}

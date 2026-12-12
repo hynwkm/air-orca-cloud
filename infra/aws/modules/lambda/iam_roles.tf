@@ -25,21 +25,9 @@ resource "aws_iam_role_policy" "search_flights" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = [
-          "elasticache:Connect"
-        ]
-        Resource = [
-          var.elasticache_cache_arn,
-          var.elasticache_user_arn
-        ]
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "rds-db:connect"
-        ]
-        Resource = var.rds_proxy_db_user_arn
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = var.db_connections["search_flights"].secret_arn
       }
     ]
   })
@@ -77,11 +65,9 @@ resource "aws_iam_role_policy" "get_seat_availability" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = [
-          "rds-db:connect"
-        ]
-        Resource = var.rds_proxy_db_user_arn
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = var.db_connections["get_seat_availability"].secret_arn
       }
     ]
   })
@@ -172,11 +158,9 @@ resource "aws_iam_role_policy" "process_reservation" {
         Resource = var.reservation_queue_arn
       },
       {
-        Effect = "Allow"
-        Action = [
-          "rds-db:connect"
-        ]
-        Resource = var.rds_proxy_db_user_arn
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = var.db_connections["process_reservation"].secret_arn
       }
     ]
   })
@@ -214,11 +198,9 @@ resource "aws_iam_role_policy" "handle_payment" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = [
-          "rds-db:connect"
-        ]
-        Resource = var.rds_proxy_db_user_arn
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = var.db_connections["handle_payment"].secret_arn
       }
     ]
   })

@@ -55,10 +55,15 @@ variable "elasticache_user_arn" {
   type        = string
 }
 
-# RDS Proxy 모듈 출력: DB 사용자 IAM 인증 설정
-variable "rds_proxy_db_user_arn" {
-  description = "RDS Proxy db user ARN for IAM auth"
-  type        = string
+# Database
+variable "db_connections" {
+  description = "DB를 사용하는 Lambda별 Proxy 주소와 Secret ARN"
+
+  type = map(object({
+    host       = string
+    database   = string
+    secret_arn = string
+  }))
 }
 
 # RDS Proxy 모듈 출력: DB 사용자 IAM 인증 설정

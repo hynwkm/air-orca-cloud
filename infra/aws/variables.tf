@@ -28,6 +28,14 @@ variable "availability_zone_count" {
   default     = 2
 }
 
+# DB 모듈로 전달할 관리자 암호. 상태 파일에 저장하지 않는다.
+variable "db_password" {
+  description = "Aurora 관리자 암호"
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}
+
 # 도메인 설정
 variable "domain_name" {
   description = "웹 서비스 도메인"
