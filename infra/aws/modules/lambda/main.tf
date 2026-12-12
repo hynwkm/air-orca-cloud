@@ -12,6 +12,23 @@ resource "aws_lambda_function" "lambda" {
   #checkov:skip=CKV_AWS_116: API Gateway 동기 호출 Lambda로 DLQ 적용 대상이 아님
   #checkov:skip=CKV_AWS_272: Lambda 코드 서명은 추후 CI/CD 보안 강화 시 도입 예정
 
+  # DB 연결용 환경변수
+  dynamic "environment" {
+    for_each = contains(keys(var.db_connections), each.key) ? [
+      var.db_connections[each.key]
+    ] : []
+  
+    content {
+      variables = {
+        DB_HOST       = environment.value.host
+        DB_PORT       = "3306"
+        DB_NAME       = environment.value.database
+        DB_SECRET_ARN = environment.value.secret_arn
+      }
+    }
+  }
+
+
   for_each = var.functions
 
   layers = [aws_lambda_layer_version.common_dependencies]
