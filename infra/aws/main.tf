@@ -150,21 +150,6 @@ module "lambdas" {
   }
 }
 
-module "cloudfront" {
-  source = "./modules/cloudfront"
-
-  project_name = var.project_name
-  domain_name  = var.domain_name
-
-  s3_domain       = module.s3.regional_domain_name
-  certificate_arn = var.domain_name != "" ? module.acm[0].certificate_arn : null
-
-  api_origin_domain = module.api_gateway.api_gateway_origin_domain
-  api_origin_path   = module.api_gateway.api_gateway_origin_path
-
-  waf_web_acl_arn = module.waf.web_acl_arn
-}
-
 module "cognito" {
   source = "./modules/cognito_pool"
 
@@ -186,17 +171,6 @@ module "cognito" {
   }
 }
 
-module "cognito_client" {
-  source = "./modules/cognito_client"
-
-  domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
-  user_pool_id  = module.cognito.user_pool_id
-
-  callback_urls = compact([
-    var.domain_name != "" ? "https://${var.domain_name}/" : "",
-    "https://${module.cloudfront.domain_name}/"
-  ])
-}
 module "api_gateway" {
   source = "./modules/api_gateway"
 
@@ -209,6 +183,44 @@ module "api_gateway" {
   search_flights_lambda_invoke_arn        = module.lambdas.search_flights_lambda_arn
 
   cognito_user_pool_arn = module.cognito.user_pool_arn
+}
+
+module "cloudfront" {
+  source = "./modules/cloudfront"
+
+  project_name = var.project_name
+  domain_name  = var.domain_name
+
+  s3_domain       = module.s3.regional_domain_name
+  certificate_arn = var.domain_name != "" ? module.acm[0].certificate_arn : null
+
+  api_origin_domain = module.api_gateway.api_gateway_origin_domain
+  api_origin_path   = module.api_gateway.api_gateway_origin_path
+
+  waf_web_acl_arn = module.waf.web_acl_arn
+}
+
+module "route53" {
+  count  = var.domain_name != "" ? 1 : 0
+  source = "./modules/route53"
+
+  domain_name = var.domain_name
+  zone_id     = data.aws_route53_zone.main[0].zone_id
+
+  cloudfront_domain = module.cloudfront.domain_name
+  cloudfront_zone   = module.cloudfront.hosted_zone_id
+}
+
+module "cognito_client" {
+  source = "./modules/cognito_client"
+
+  domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
+  user_pool_id  = module.cognito.user_pool_id
+
+  callback_urls = compact([
+    var.domain_name != "" ? "https://${var.domain_name}/" : "",
+    "https://${module.cloudfront.domain_name}/"
+  ])
 }
 
 resource "aws_s3_bucket_policy" "cloudfront" {
@@ -229,9 +241,9 @@ resource "aws_s3_object" "index" {
 
 resource "aws_s3_object" "css" {
   bucket = module.s3.bucket_name
-  key    = "styles.css"
+  key    = "style.css"
 
-  source       = "${local.frontend_dir}/styles.css"
+  source       = "${local.frontend_dir}/style.css"
   source_hash  = filemd5("${local.frontend_dir}/style.css")
   content_type = "text/css; charset=utf-8"
 
@@ -248,15 +260,3 @@ resource "aws_s3_object" "config" {
 
   cache_control = "no-cache, no-store, must-revalidate"
 }
-
-
-
-
-
-
-
-
-
-
-
-
