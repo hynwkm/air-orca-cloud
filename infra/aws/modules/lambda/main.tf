@@ -11,6 +11,7 @@ resource "aws_lambda_function" "lambda" {
   #checkov:skip=CKV_AWS_50: Lambda X-Ray 추적은 초기 구현 범위에서 제외
   #checkov:skip=CKV_AWS_116: API Gateway 동기 호출 Lambda로 DLQ 적용 대상이 아님
   #checkov:skip=CKV_AWS_272: Lambda 코드 서명은 추후 CI/CD 보안 강화 시 도입 예정
+  #checkov:skip=CKV_AWS_173: 환경변수는 비밀값 없이 접속 정보와 Secret ARN만 포함하며 AWS 관리형 KMS 기본 암호화 사용
 
   # DB 연결용 환경변수
   dynamic "environment" {
