@@ -93,8 +93,8 @@ module "lambdas" {
   private_subnet_ids        = module.vpc.private_app_subnet_ids
   lambda_security_group_ids = module.vpc.lambda_security_group_ids
 
-  elasticache_cache_arn = module.elasticache.cache_arn
-  elasticache_user_arn  = module.elasticache.user_arn
+  # elasticache_cache_arn = module.elasticache.cache_arn
+  # elasticache_user_arn  = module.elasticache.user_arn
   rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
 
   reservation_queue_arn = module.sqs.reservation_queue_arn
