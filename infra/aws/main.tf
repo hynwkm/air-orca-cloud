@@ -95,7 +95,35 @@ module "lambdas" {
 
   # elasticache_cache_arn = module.elasticache.cache_arn
   # elasticache_user_arn  = module.elasticache.user_arn
-  rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
+  # rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
+
+
+  db_connections = {
+    search_flights = {
+      host       = module.db.proxy_reader_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.read
+    }
+  
+    get_seat_availability = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.read
+    }
+  
+    process_reservation = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.write
+    }
+  
+    handle_payment = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.write
+    }
+  }
+
 
   reservation_queue_arn = module.sqs.reservation_queue_arn
 
