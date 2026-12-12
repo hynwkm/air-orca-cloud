@@ -5,22 +5,20 @@
 # ==============================================================================
 
 terraform {
-  required_version = ">= 1.5.0"
   required_providers {
     aws = {
-      source  = "hashicorp/aws"
-      version = ">= 5.0, < 7.0"
+      source = "hashicorp/aws"
     }
   }
 }
 
 # 루트에서 전달한 WAF 이름을 사용한다. (-known-bad-inputs 접미사 포함 CloudWatch 지표명 128자 제한 준수)
-variable "name" {
+variable "project_name" {
   description = "생성할 WAFv2 Web ACL 및 기본 CloudWatch 지표 이름"
   type        = string
   default     = "air-orca-booking-waf"
   validation {
-    condition     = can(regex("^[A-Za-z0-9_-]{1,111}$", var.name)) && !contains(["All", "Default_Action"], var.name)
+    condition     = can(regex("^[A-Za-z0-9_-]{1,111}$", var.project_name)) && !contains(["All", "Default_Action"], var.project_name)
     error_message = "WAF 이름은 영문, 숫자, 하이픈, 밑줄로 1~111자이며 예약 지표명 All, Default_Action은 피하세요."
   }
 }
@@ -44,7 +42,7 @@ variable "rate_limit" {
 }
 
 resource "aws_wafv2_web_acl" "booking" {
-  name  = var.name
+  name  = var.project_name
   scope = "CLOUDFRONT"
 
   # 규칙 평가 후 차단 등의 최종 결정이 없으면 정상 요청으로 통과시킨다.
@@ -78,7 +76,7 @@ resource "aws_wafv2_web_acl" "booking" {
 
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name                = "${var.name}-common"
+      metric_name                = "${var.project_name}-common"
       sampled_requests_enabled   = false
     }
   }
@@ -102,7 +100,7 @@ resource "aws_wafv2_web_acl" "booking" {
 
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name                = "${var.name}-known-bad-inputs"
+      metric_name                = "${var.project_name}-known-bad-inputs"
       sampled_requests_enabled   = false
     }
   }
@@ -134,7 +132,7 @@ resource "aws_wafv2_web_acl" "booking" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "${var.name}-rate-limit"
+        metric_name                = "${var.project_name}-rate-limit"
         sampled_requests_enabled   = false
       }
     }
@@ -143,7 +141,7 @@ resource "aws_wafv2_web_acl" "booking" {
   # Web ACL 전체 지표를 CloudWatch에 기록한다. (요청 본문/헤더 샘플링은 개인정보 및 비용 관리를 위해 비활성화)
   visibility_config {
     cloudwatch_metrics_enabled = true
-    metric_name                = var.name
+    metric_name                = var.project_name
     sampled_requests_enabled   = false
   }
 }

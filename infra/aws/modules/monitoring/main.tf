@@ -34,7 +34,7 @@ provider "aws" {
 module "waf" {
   source        = "./modules/waf"
   providers     = { aws = aws.use1 }
-  name          = "${var.env.name_prefix}-booking-waf"
+  project_name  = "${var.env.name_prefix}-booking-waf"
   enforce_rules = var.env.enforce_waf_rules
   rate_limit    = var.env.waf_rate_limit
   logging       = var.env.waf_logging

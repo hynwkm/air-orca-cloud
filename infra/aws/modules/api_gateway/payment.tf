@@ -40,7 +40,7 @@ resource "aws_api_gateway_method" "create_payment" {
   http_method = "POST"
 
   authorization = "COGNITO_USER_POOLS"
-  authorizer_id = aws_api_gateway_authorizer.cognito.id
+  authorizer_id = aws_api_gateway_authorizer.airline_authorizer.id
 
   request_validator_id = aws_api_gateway_request_validator.body_and_parameters.id
 

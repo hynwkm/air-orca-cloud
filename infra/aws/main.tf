@@ -1,28 +1,38 @@
-# VPC 모듈 호출
+resource "random_id" "unique_suffix" {
+  byte_length = 4
+}
+
 module "vpc" {
   source = "./modules/vpc"
 
-  providers = {
-    aws = aws.network
-  }
-
-  aws_region   = var.aws_region
+  # General
   project_name = var.project_name
   vpc_cidr     = var.vpc_cidr
+  # AZ Count
+  availability_zone_count = var.availability_zone_count
 
-  # DB Subnet Group은 DB 모듈에서 관리한다.
-  create_db_subnet_group = false
+  # VPC Endpoints
+  interface_endpoints = ["sqs", "logs", "secretsmanager"]
 
-  # site-to-site VPN 설정
+  # Site-to-Site VPN
   enable_vpn                 = var.enable_vpn
   customer_gateway_public_ip = var.customer_gateway_public_ip
   onprem_replication_cidrs   = var.onprem_replication_cidrs
+}
 
-  # Secrets Manager 접근 경로 추가
-  interface_endpoints = [
-  "secretsmanager",
-  "sqs"
-  ]
+module "sqs" {
+  source = "./modules/sqs"
+
+  project_name           = var.project_name
+  lambda_timeout_seconds = local.lambda_timeout_seconds
+
+}
+
+module "s3" {
+  source = "./modules/s3"
+
+  bucket_name_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
+  force_destroy      = var.environment != "prod" ? true : false
 }
 
 # Aurora와 RDS Proxy는 공통 VPC의 네트워크를 사용한다.
@@ -34,12 +44,12 @@ module "db" {
   }
 
   private_db_subnet_ids       = module.vpc.private_db_subnet_ids
-  db_availability_zones       = module.vpc.network_config.availability_zones
+  db_availability_zones       = module.vpc.db_availability_zones
   aurora_security_group_id    = module.vpc.aurora_security_group_id
   rds_proxy_security_group_id = module.vpc.rds_proxy_security_group_id
   db_password                 = var.db_password
 }
-# 팀장님의 기존 WAF 모듈 호출
+
 module "waf" {
   source = "./modules/monitoring/modules/waf"
 
@@ -47,61 +57,37 @@ module "waf" {
     aws = aws.use1
   }
 
-  name          = "air-orca-booking-waf"
+  project_name = var.project_name
+
   enforce_rules = false
 }
 
-# Edge 모듈 호출
-module "edge" {
-  source         = "./modules/edge"
-  domain_name    = var.domain_name
-  hosted_zone_id = var.hosted_zone_id
+module "acm" {
+  count  = var.domain_name != "" ? 1 : 0
+  source = "./modules/acm"
+
   providers = {
-    aws          = aws
-    aws.virginia = aws.use1
+    aws = aws.use1
   }
 
-  aws_region   = var.aws_region
-  project_name = var.project_name
-
-  # API Gateway 연동 전까지 비워 둠
-  api_origin_domain = module.api_gateway.api_gateway_domain
-  api_origin_path   = module.api_gateway.api_gateway_stage_name
-
-  # 기존 WAF 자동 연결
-  waf_web_acl_arn = module.waf.web_acl_arn
-
-  # S3 강제 삭제 방지
-  force_destroy_bucket = false
-
-  # 기존 Edge의 나머지 필수 변수 추가 필요
-}
-
-
-module "api_gateway" {
-  source                                  = "./modules/api_gateway"
-  environment                             = var.environment
-  get_seat_availability_lambda_invoke_arn = module.lambdas.get_seat_availability_lambda_arn
-  handle_payment_lambda_invoke_arn        = module.lambdas.handle_payment_invoke_arn
-  create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_arn
-  search_flights_lambda_invoke_arn        = module.lambdas.search_flights_lambda_arn
-  aws_cognito_user_pool_user_arn          = module.edge.user_pool_arn
-
+  domain_name = var.domain_name
+  zone_id     = data.aws_route53_zone.main[0].zone_id
 }
 
 module "lambdas" {
-  source  = "./modules/lambda"
-  runtime = var.lambda_runtime
+  source = "./modules/lambda"
 
-  environment          = var.environment
-  common_layer_package = "${path.root}/../../build/common-layer.zip"
+  project_name = var.project_name
+  environment  = var.environment
 
-  private_subnet_ids        = module.vpc.private_app_subnet_ids
+  runtime              = var.lambda_runtime
+  common_layer_package = "${local.build_dir}/common-layer.zip"
+
+  private_subnet_ids        = module.vpc.private_subnet_ids
   lambda_security_group_ids = module.vpc.lambda_security_group_ids
 
   # elasticache_cache_arn = module.elasticache.cache_arn
   # elasticache_user_arn  = module.elasticache.user_arn
-  # rds_proxy_db_user_arn = module.rds.proxy_db_user_arn
 
 
   db_connections = {
@@ -110,19 +96,19 @@ module "lambdas" {
       database   = module.db.database_name
       secret_arn = module.db.app_secret_arns.read
     }
-  
+
     get_seat_availability = {
       host       = module.db.proxy_writer_endpoint
       database   = module.db.database_name
       secret_arn = module.db.app_secret_arns.read
     }
-  
+
     process_reservation = {
       host       = module.db.proxy_writer_endpoint
       database   = module.db.database_name
       secret_arn = module.db.app_secret_arns.write
     }
-  
+
     handle_payment = {
       host       = module.db.proxy_writer_endpoint
       database   = module.db.database_name
@@ -136,35 +122,141 @@ module "lambdas" {
   functions = {
     search_flights = {
       handler                        = "com.airorca.SearchFlightsHandler::handleRequest"
-      deployment_package             = "${path.root}/../../build/search-flights.jar"
+      deployment_package             = "${local.build_dir}/search-flights.jar"
       reserved_concurrent_executions = 5
     }
 
     get_seat_availability = {
       handler            = "com.airorca.GetSeatAvailabilityHandler::handleRequest"
-      deployment_package = "${path.root}/../../build/get-seat-availability.jar"
+      deployment_package = "${local.build_dir}/get-seat-availability.jar"
     }
 
     create_reservation = {
       handler            = "com.airorca.CreateReservationHandler::handleRequest"
-      deployment_package = "${path.root}/../../build/create-reservation.jar"
+      deployment_package = "${local.build_dir}/create-reservation.jar"
     }
 
     process_reservation = {
       handler            = "com.airorca.ProcessReservationHandler::handleRequest"
-      deployment_package = "${path.root}/../../build/process-reservation.jar"
-      timeout            = 30
+      deployment_package = "${local.build_dir}/process-reservation.jar"
+      timeout            = local.lambda_timeout_seconds
     }
 
     handle_payment = {
       handler            = "com.airorca.HandlePaymentHandler::handleRequest"
-      deployment_package = "${path.root}/../../build/handle-payment.jar"
-      timeout            = 30
+      deployment_package = "${local.build_dir}/handle-payment.jar"
+      timeout            = local.lambda_timeout_seconds
     }
   }
 }
 
-module "SQS" {
-  source = "./modules/sqs"
+module "cognito" {
+  source = "./modules/cognito_pool"
 
+  project_name  = var.project_name
+  domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
+
+  password_policy = var.environment == "prod" ? {
+    minimum_length    = 8
+    require_lowercase = true
+    require_uppercase = false
+    require_numbers   = true
+    require_symbols   = false
+    } : {
+    minimum_length    = 6
+    require_lowercase = false
+    require_uppercase = false
+    require_numbers   = false
+    require_symbols   = false
+  }
+}
+
+module "api_gateway" {
+  source = "./modules/api_gateway"
+
+  project_name = var.project_name
+  environment  = var.environment
+
+  get_seat_availability_lambda_invoke_arn = module.lambdas.get_seat_availability_lambda_arn
+  handle_payment_lambda_invoke_arn        = module.lambdas.handle_payment_invoke_arn
+  create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_arn
+  search_flights_lambda_invoke_arn        = module.lambdas.search_flights_lambda_arn
+
+  cognito_user_pool_arn = module.cognito.user_pool_arn
+}
+
+module "cloudfront" {
+  source = "./modules/cloudfront"
+
+  project_name = var.project_name
+  domain_name  = var.domain_name
+
+  s3_domain       = module.s3.regional_domain_name
+  certificate_arn = var.domain_name != "" ? module.acm[0].certificate_arn : null
+
+  api_origin_domain = module.api_gateway.api_gateway_origin_domain
+  api_origin_path   = module.api_gateway.api_gateway_origin_path
+
+  waf_web_acl_arn = module.waf.web_acl_arn
+}
+
+module "route53" {
+  count  = var.domain_name != "" ? 1 : 0
+  source = "./modules/route53"
+
+  domain_name = var.domain_name
+  zone_id     = data.aws_route53_zone.main[0].zone_id
+
+  cloudfront_domain = module.cloudfront.domain_name
+  cloudfront_zone   = module.cloudfront.hosted_zone_id
+}
+
+module "cognito_client" {
+  source = "./modules/cognito_client"
+
+  domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
+  user_pool_id  = module.cognito.user_pool_id
+
+  callback_urls = compact([
+    var.domain_name != "" ? "https://${var.domain_name}/" : "",
+    "https://${module.cloudfront.domain_name}/"
+  ])
+}
+
+resource "aws_s3_bucket_policy" "cloudfront" {
+  bucket = module.s3.bucket_name
+  policy = data.aws_iam_policy_document.s3_access.json
+}
+
+resource "aws_s3_object" "index" {
+  bucket = module.s3.bucket_name
+  key    = "index.html"
+
+  source       = "${local.frontend_dir}/index.html"
+  source_hash  = filemd5("${local.frontend_dir}/index.html")
+  content_type = "text/html; charset=utf-8"
+
+  cache_control = "no-cache, no-store, must-revalidate"
+}
+
+resource "aws_s3_object" "css" {
+  bucket = module.s3.bucket_name
+  key    = "style.css"
+
+  source       = "${local.frontend_dir}/style.css"
+  source_hash  = filemd5("${local.frontend_dir}/style.css")
+  content_type = "text/css; charset=utf-8"
+
+  cache_control = "no-cache, no-store, must-revalidate"
+}
+
+resource "aws_s3_object" "config" {
+  bucket = module.s3.bucket_name
+  key    = "config.json"
+
+  content      = local.frontend_config
+  source_hash  = sha256(local.frontend_config)
+  content_type = "application/json; charset=utf-8"
+
+  cache_control = "no-cache, no-store, must-revalidate"
 }

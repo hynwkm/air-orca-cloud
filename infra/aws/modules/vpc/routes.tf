@@ -1,6 +1,6 @@
 # WAS 서브넷마다 별도의 라우팅 테이블을 생성한다.
 resource "aws_route_table" "app" {
-  for_each = var.subnet_layout
+  for_each = local.subnet_layout
   vpc_id   = aws_vpc.main.id
   tags = {
     Name = "${var.project_name}-private-was-rt-${each.key}"
@@ -16,7 +16,7 @@ resource "aws_route_table_association" "app" {
 
 # DB 서브넷은 인터넷 기본 경로 없이 VPC 내부 경로만 사용한다.
 resource "aws_route_table" "db" {
-  for_each = var.subnet_layout
+  for_each = local.subnet_layout
   vpc_id   = aws_vpc.main.id
   tags = {
     Name = "${var.project_name}-private-db-rt-${each.key}"

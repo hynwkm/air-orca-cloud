@@ -1,30 +1,41 @@
+# Root 설정: Aurora 관리자 암호
+variable "db_password" {
+  description = "Aurora administrator password"
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}
 
+# VPC 모듈 출력: Aurora가 사용할 프라이빗 DB 서브넷 ID
 variable "private_db_subnet_ids" {
-  description = "Aurora와 RDS Proxy가 사용할 서로 다른 두 AZ의 DB 서브넷 ID"
+  description = "Private DB subnet IDs in two different Availability Zones"
   type        = list(string)
 
   validation {
     condition     = length(var.private_db_subnet_ids) == 2 && length(distinct(var.private_db_subnet_ids)) == 2
-    error_message = "서로 다른 DB 서브넷 ID 두 개를 전달"
+    error_message = "Exactly two distinct DB subnet IDs must be provided."
   }
 }
 
+# VPC 모듈 출력: DB 서브넷에 대응하는 가용 영역
 variable "db_availability_zones" {
-  description = "DB 서브넷 ID와 동일한 순서의 AZ 목록"
+  description = "Availability Zones corresponding to the DB subnet IDs in the same order"
   type        = list(string)
 
   validation {
     condition     = length(var.db_availability_zones) == 2 && length(distinct(var.db_availability_zones)) == 2
-    error_message = "DB 서브넷에 대응하는 서로 다른 AZ 두 개를 전달"
+    error_message = "Exactly two distinct Availability Zones must be provided."
   }
 }
 
+# VPC 모듈 출력: Aurora 전용 보안 그룹 ID
 variable "aurora_security_group_id" {
-  description = "공통 VPC 모듈에서 생성한 Aurora 전용 보안 그룹 ID"
+  description = "Security group ID for Aurora"
   type        = string
 }
 
+# VPC 모듈 출력: RDS Proxy 전용 보안 그룹 ID
 variable "rds_proxy_security_group_id" {
-  description = "공통 VPC 모듈에서 생성한 RDS Proxy 전용 보안 그룹 ID"
+  description = "Security group ID for RDS Proxy"
   type        = string
 }

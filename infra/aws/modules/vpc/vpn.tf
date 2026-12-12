@@ -17,12 +17,7 @@ resource "aws_customer_gateway" "onprem" {
   tags = {
     Name = "${var.project_name}-onprem-cgw"
   }
-  lifecycle {
-    precondition {
-      condition     = can(cidrnetmask("${var.customer_gateway_public_ip}/32")) && var.customer_gateway_public_ip != ""
-      error_message = "VPN을 활성화하려면 온프레미스 VPN 장비의 실제 공인 IPv4를 입력해야 합니다."
-    }
-  }
+
 }
 
 # 단일 VPC와 온프레미스 간 IPsec VPN 연결(기본 2개 터널). 정적 라우팅을 사용한다.
@@ -47,7 +42,7 @@ resource "aws_vpn_connection_route" "onprem" {
 # DB 서브넷에만 온프레미스 복제 네트워크 경로를 전파한다.
 # VPN 터널이 UP 상태가 되어야 경로가 활성화된다.
 resource "aws_vpn_gateway_route_propagation" "db" {
-  for_each       = var.enable_vpn ? var.subnet_layout : {}
+  for_each       = var.enable_vpn ? local.subnet_layout : {}
   vpn_gateway_id = aws_vpn_gateway.main[0].id
   route_table_id = aws_route_table.db[each.key].id
   depends_on     = [aws_vpn_connection_route.onprem]

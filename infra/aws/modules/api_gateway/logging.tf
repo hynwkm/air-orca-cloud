@@ -6,7 +6,7 @@ resource "aws_cloudwatch_log_group" "api_gateway" {
 }
 
 resource "aws_iam_role" "api_gateway_cloudwatch" {
-  name = "airline-api-gateway-cloudwatch-role"
+  name = "${var.project_name}-api-gateway-cloudwatch-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

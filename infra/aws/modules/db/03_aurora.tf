@@ -5,8 +5,6 @@ data "aws_rds_engine_version" "mysql" {
   latest                 = true
 }
 
-
-
 # Aurora MySQL 감사 로그 설정
 resource "aws_rds_cluster_parameter_group" "db" {
   name   = "air-orca-cluster-parameter-group"
@@ -141,11 +139,4 @@ resource "aws_rds_cluster_instance" "second" {
   depends_on = [aws_rds_cluster_instance.first]
 }
 
-# 클러스터 접속 주소 / 장애 시 승격될 경우 대비
-output "writer_endpoint" {
-  value = aws_rds_cluster.db.endpoint
-}
 
-output "reader_endpoint" {
-  value = aws_rds_cluster.db.reader_endpoint
-}

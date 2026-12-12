@@ -1,24 +1,44 @@
-# cloudwatch log group
+locals {
+  lambda_role_arns = {
+    search_flights        = aws_iam_role.search_flights.arn
+    get_seat_availability = aws_iam_role.get_seat_availability.arn
+    create_reservation    = aws_iam_role.create_reservation.arn
+    process_reservation   = aws_iam_role.process_reservation.arn
+    handle_payment        = aws_iam_role.handle_payment.arn
+  }
+}
 
-# cloudwatch logs policy
-
-# attach logging policy
-
-# lambda function
 
 #trivy:ignore:AWS-0066
 resource "aws_lambda_function" "lambda" {
-  #checkov:skip=CKV_AWS_50: Lambda X-Ray 추적은 초기 구현 범위에서 제외
-  #checkov:skip=CKV_AWS_116: API Gateway 동기 호출 Lambda로 DLQ 적용 대상이 아님
-  #checkov:skip=CKV_AWS_272: Lambda 코드 서명은 추후 CI/CD 보안 강화 시 도입 예정
-  #checkov:skip=CKV_AWS_173: 환경변수는 비밀값 없이 접속 정보와 Secret ARN만 포함하며 AWS 관리형 KMS 기본 암호화 사용
+  #checkov:skip=CKV_AWS_50: Lambda X-Ray tracing excluded from initial implementation
+  #checkov:skip=CKV_AWS_116: Synchronous API Gateway Lambdas do not require DLQs
+  #checkov:skip=CKV_AWS_272: Code signing planned for future CI/CD security improvements
+  #checkov:skip=CKV_AWS_173: Environment variables contain no secret values
 
-  # DB 연결용 환경변수
+  for_each = var.functions
+
+  # Function configuration
+  function_name = "${var.project_name}-${replace(each.key, "_", "-")}"
+  role          = local.lambda_role_arns[each.key]
+  handler       = each.value.handler
+  runtime       = var.runtime
+  timeout       = each.value.timeout
+
+  # Deployment package
+  filename         = each.value.deployment_package
+  source_code_hash = filebase64sha256(each.value.deployment_package)
+  layers           = [aws_lambda_layer_version.common_dependencies.arn]
+
+  # Concurrency configuration
+  reserved_concurrent_executions = each.value.reserved_concurrent_executions
+
+  # Database connection configuration
   dynamic "environment" {
     for_each = contains(keys(var.db_connections), each.key) ? [
       var.db_connections[each.key]
     ] : []
-  
+
     content {
       variables = {
         DB_HOST       = environment.value.host
@@ -29,27 +49,13 @@ resource "aws_lambda_function" "lambda" {
     }
   }
 
-
-  for_each = var.functions
-
-  layers = [aws_lambda_layer_version.common_dependencies]
-
-  function_name = "airline-${replace(each.key, "_", "-")}"
-  role          = local.lambda_role_arns[each.key]
-  handler       = each.value.handler
-  runtime       = var.runtime
-  timeout       = each.value.timeout
-
-  filename         = each.value.deployment_package
-  source_code_hash = filebase64sha256(each.value.deployment_package)
-
-  reserved_concurrent_executions = each.value.reserved_concurrent_executions
-
+  # VPC configuration
   vpc_config {
     subnet_ids         = var.private_subnet_ids
     security_group_ids = var.lambda_security_group_ids
   }
 
+  # Logging configuration
   logging_config {
     log_format = "JSON"
     log_group  = aws_cloudwatch_log_group.lambda[each.key].name
@@ -70,7 +76,7 @@ resource "aws_lambda_event_source_mapping" "process_reservation" {
 }
 
 resource "aws_lambda_layer_version" "common_dependencies" {
-  layer_name          = "airline-common-dependencies"
+  layer_name          = "${var.project_name}-common-dependencies"
   filename            = var.common_layer_package
   source_code_hash    = filebase64sha256(var.common_layer_package)
   compatible_runtimes = [var.runtime]

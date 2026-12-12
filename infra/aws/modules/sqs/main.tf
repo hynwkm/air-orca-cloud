@@ -1,13 +1,12 @@
 resource "aws_sqs_queue" "reservation_queue" {
-  name                  = "airline-reservation-queue.fifo"
+  name                  = "${var.project_name}-reservation-queue.fifo"
   fifo_queue            = true
   deduplication_scope   = "messageGroup"
   fifo_throughput_limit = "perMessageGroupId"
 
   sqs_managed_sse_enabled = true
 
-  # 6 times the configured Lambda timeout
-  visibility_timeout_seconds = 180
+  visibility_timeout_seconds = var.lambda_timeout_seconds * 6
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.reservation_dlq.arn
@@ -16,7 +15,7 @@ resource "aws_sqs_queue" "reservation_queue" {
 }
 
 resource "aws_sqs_queue" "reservation_dlq" {
-  name                    = "airline-reservation-dlq.fifo"
+  name                    = "${var.project_name}-reservation-dlq.fifo"
   fifo_queue              = true
   sqs_managed_sse_enabled = true
 }

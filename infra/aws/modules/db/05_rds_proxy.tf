@@ -56,13 +56,4 @@ resource "aws_db_proxy_endpoint" "reader" {
 }
 
 
-# RDS Proxy Writer / 예약 처리 목적
-output "proxy_writer_endpoint" {
-  value = aws_db_proxy.orca.endpoint
-}
 
-
-# RDS Proxy Reader / 검색 목적
-output "proxy_reader_endpoint" {
-  value = aws_db_proxy_endpoint.reader.endpoint
-}

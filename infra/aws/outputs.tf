@@ -1,37 +1,35 @@
-# VPC ID
-output "vpc_id" {
-  value = module.vpc.vpc_id
+# Application access
+output "website_url" {
+  value = var.domain_name != "" ? "https://${var.domain_name}/" : "https://${module.cloudfront.domain_name}/"
 }
 
-# Lambda용 프라이빗 서브넷
-output "private_app_subnet_ids" {
-  value = module.vpc.private_app_subnet_ids
+output "cloudfront_url" {
+  value = "https://${module.cloudfront.domain_name}/"
 }
 
-# Aurora용 프라이빗 서브넷
-output "private_db_subnet_ids" {
-  value = module.vpc.private_db_subnet_ids
+# Deployment management
+output "cloudfront_distribution_id" {
+  value = module.cloudfront.id
 }
 
-# Lambda 보안 그룹
-output "lambda_security_group_id" {
-  value = module.vpc.lambda_security_group_id
+output "bucket_name" {
+  value = module.s3.bucket_name
 }
 
-# WAF ARN
-output "web_acl_arn" {
-  value = module.waf.web_acl_arn
+# Database
+output "aurora_writer_endpoint" {
+  value = module.db.writer_endpoint
 }
 
-# site-to-site VPN
+# Hybrid connectivity
+output "vpc_cidr" {
+  value = module.vpc.vpc_cidr
+}
+
 output "vpn_connection_id" {
   value = module.vpc.vpn_connection_id
 }
 
 output "vpn_tunnel_public_ips" {
   value = module.vpc.vpn_tunnel_public_ips
-}
-
-output "aurora_writer_endpoint" {
-  value = module.db.writer_endpoint
 }
