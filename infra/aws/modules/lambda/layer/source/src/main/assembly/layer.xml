@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- pom.xml에 정의한 Maven Assembly Plugin이 참조하는 패키징 설정 파일-->
+
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="
+          http://maven.apache.org/ASSEMBLY/2.2.0
+          https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+
+
+    <!-- ================================================== -->
+    <!-- 1. Common Layer Assembly 기본 설정                 -->
+    <!-- ================================================== -->
+
+    <!-- Assembly 패키징 식별자 -->
+    <id>common-layer</id>
+
+    <!-- AWS Lambda Layer 배포 형식 -->
+    <formats>
+        <format>zip</format>
+    </formats>
+
+    <!--
+        ZIP 내부에 불필요한 최상위 디렉터리를 생성하지 않음
+
+        AWS Lambda가 요구하는 java/lib/ 경로가
+        ZIP의 최상위에 위치하도록 설정
+    -->
+    <includeBaseDirectory>false</includeBaseDirectory>
+
+
+    <!-- ================================================== -->
+    <!-- 2. Common Layer 프로젝트 JAR 포함                  -->
+    <!-- ================================================== -->
+
+    <files>
+
+        <file>
+
+            <!--
+                Maven에서 컴파일 및 패키징한 공통 클래스 JAR
+
+                pom.xml의 finalName 설정에 따라
+                target/common.jar 파일을 참조
+            -->
+            <source>
+                ${project.build.directory}/${project.build.finalName}.jar
+            </source>
+
+            <!-- ZIP 내부 공통 JAR 배치 경로 -->
+            <outputDirectory>java/lib</outputDirectory>
+
+            <!-- ZIP 내부 공통 JAR 파일명 -->
+            <destName>common.jar</destName>
+
+            <!-- JAR 파일에 대한 Maven 문자열 치환 비활성화 -->
+            <filtered>false</filtered>
+
+            <!-- JAR 파일 읽기 권한 설정 -->
+            <fileMode>0644</fileMode>
+
+        </file>
+
+    </files>
+
+
+    <!-- ================================================== -->
+    <!-- 3. Common Dependency 라이브러리 포함               -->
+    <!-- ================================================== -->
+
+    <dependencySets>
+
+        <dependencySet>
+
+            <!-- 모든 공통 라이브러리를 java/lib/에 배치 -->
+            <outputDirectory>java/lib</outputDirectory>
+
+            <!--
+                실행에 필요한 compile 및 runtime 의존성 포함
+
+                JUnit 등 test Scope 의존성은 제외
+                provided Scope 의존성도 제외
+            -->
+            <scope>runtime</scope>
+
+            <!--
+                라이브러리가 내부적으로 사용하는
+                전이 의존성까지 함께 포함
+            -->
+            <useTransitiveDependencies>true</useTransitiveDependencies>
+
+            <!--
+                현재 프로젝트의 common.jar는
+                위 files 영역에서 별도로 포함하므로 제외
+
+                동일한 프로젝트 JAR의 중복 패키징 방지
+            -->
+            <useProjectArtifact>false</useProjectArtifact>
+
+            <!-- 프로젝트에 추가로 첨부된 Artifact 제외 -->
+            <useProjectAttachments>false</useProjectAttachments>
+
+            <!--
+                각 라이브러리의 압축을 해제하지 않고
+                개별 JAR 파일 형태로 유지
+            -->
+            <unpack>false</unpack>
+
+            <!--
+                라이브러리 파일명에 Artifact ID와 버전을 유지
+
+                라이브러리별 버전 및 구성 확인 용도
+            -->
+            <outputFileNameMapping>
+                ${artifact.artifactId}-${artifact.version}${dashClassifier?}.${artifact.extension}
+            </outputFileNameMapping>
+
+            <!-- 라이브러리 JAR 파일 읽기 권한 설정 -->
+            <fileMode>0644</fileMode>
+
+        </dependencySet>
+
+    </dependencySets>
+
+</assembly>
