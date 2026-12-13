@@ -3,12 +3,12 @@
 온프레미스 WAS는 `onprem-was-failover`만 사용합니다.
 AWS 구축 전후에 같은 WAS 코드를 사용합니다.
 
-| 설정·상태 | 접속 대상 | 계정 |
-|---|---|---|
-| Proxy 주소가 없거나 비밀번호 파일이 없음·빈 파일 | 온프레미스 DB | `web_reader` |
-| Proxy 주소와 비밀번호 모두 설정 | RDS Proxy | `orca_staff` |
-| AWS 연결 장애·응답 시간 초과 | 온프레미스 DB | `web_reader` |
-| AWS 복구 후 다음 요청 | RDS Proxy | `orca_staff` |
+| 설정·상태                          | 접속 대상     | 계정           |
+|--------------------------------|-----------|--------------|
+| Proxy 주소가 없거나 비밀번호 파일이 없음·빈 파일 | 온프레미스 DB  | `web_reader` |
+| Proxy 주소와 비밀번호 모두 설정           | RDS Proxy | `orca_staff` |
+| AWS 연결 장애·응답 시간 초과             | 온프레미스 DB  | `web_reader` |
+| AWS 복구 후 다음 요청                 | RDS Proxy | `orca_staff` |
 
 입력한 비밀번호가 틀리거나 권한·SQL·인증서·파일 접근 권한에 오류가 있으면 그대로 오류를 알립니다.
 온프레미스 DB 비밀번호는 항상 필요합니다. AWS Secrets Manager 자동 조회는 하지 않습니다.

@@ -3,19 +3,24 @@
 import ipaddress
 import json
 import os
-from pathlib import Path
 import time
+from pathlib import Path
 
 import boto3
-from botocore.config import Config
 import pymysql
 import sqlparse
+from botocore.config import Config
 
 ROOT = Path(__file__).resolve().parent
 USERS = ("orca_read", "orca_write", "orca_repl", "orca_staff")
 TABLES = {
-    "flight", "flight_seat", "reservation", "reservation_item",
-    "operation_log", "replication_heartbeat", "booking_request",
+    "flight",
+    "flight_seat",
+    "reservation",
+    "reservation_item",
+    "operation_log",
+    "replication_heartbeat",
+    "booking_request",
 }
 _secrets_client = None
 
@@ -26,7 +31,8 @@ def secrets_client():
         _secrets_client = boto3.client(
             "secretsmanager",
             config=Config(
-                connect_timeout=5, read_timeout=10,
+                connect_timeout=5,
+                read_timeout=10,
                 retries={"mode": "standard", "total_max_attempts": 3},
             ),
         )
@@ -61,19 +67,26 @@ def connect(admin, context):
         check_time(context)
         try:
             return pymysql.connect(
-                host=os.environ["DB_HOST"], port=3306, database="airline",
-                user=admin["username"], password=admin["password"],
-                charset="utf8mb4", autocommit=True,
+                host=os.environ["DB_HOST"],
+                port=3306,
+                database="airline",
+                user=admin["username"],
+                password=admin["password"],
+                charset="utf8mb4",
+                autocommit=True,
                 # Allow the 30-day flight/seat seed INSERT to finish.
-                connect_timeout=5, read_timeout=60, write_timeout=10,
+                connect_timeout=5,
+                read_timeout=60,
+                write_timeout=10,
                 ssl_ca=str(ROOT / "rds-global-bundle.pem"),
-                ssl_verify_cert=True, ssl_verify_identity=True,
+                ssl_verify_cert=True,
+                ssl_verify_identity=True,
             )
         except pymysql.err.OperationalError as exc:
             # Readiness/network failures only; never retry access denied or SQL errors.
             if exc.args[0] not in {2002, 2003, 2006, 2013} or attempt == 7:
                 raise
-            time.sleep(min(2 ** attempt, 5))
+            time.sleep(min(2**attempt, 5))
     raise RuntimeError("Database connection unavailable")
 
 
