@@ -50,7 +50,20 @@ jobs:
           #persist-credentials: false # Comment this line and uncomment the next one if you use APPLY_FIXES
           persist-credentials: true # zizmor: ignore[artipacked]
           fetch-depth: 0 # If you use VALIDATE_ALL_CODEBASE = true, you can remove this line to improve performances
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: 'app/*/source/pom.xml'
 
+      - name: Resolve Maven dependencies
+        run: |
+          for pom in app/*/source/pom.xml; do
+            echo "Resolving dependencies: $pom"
+            mvn -B -f "$pom" dependency:resolve
+          done
       # MegaLinter
       - name: MegaLinter
         id: ml
