@@ -8,3 +8,17 @@ DISABLE_LINTERS:
 DISABLE_ERRORS_LINTERS:
   - REPOSITORY_TRIVY
 YAML_YAMLLINT_FILTER_REGEX_EXCLUDE: "docker-compose\\.yml$"
+
+PRE_COMMANDS:
+  - command: |
+      SOURCE="$PWD/.trivy-maven-repo/com/airorca/common-layer/1.0.0"
+      DEST="$HOME/.m2/repository/com/airorca/common-layer/1.0.0"
+
+      test -f "$SOURCE/common-layer-1.0.0.jar"
+      test -f "$SOURCE/common-layer-1.0.0.pom"
+
+      mkdir -p "$DEST"
+      cp -a "$SOURCE/." "$DEST/"
+    cwd: workspace
+    run_before_linters: true
+    continue_if_failed: false
