@@ -422,7 +422,7 @@
 
                     <!-- ZIP 파일 생성 위치 -->
                     <outputDirectory>
-                        ${project.build.directory}/../../../../../../build
+                        ${project.basedir}/../../../../../../build
                     </outputDirectory>
 
                     <!--
