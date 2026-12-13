@@ -12,14 +12,16 @@ YAML_YAMLLINT_FILTER_REGEX_EXCLUDE: "docker-compose\\.yml$"
 
 PRE_COMMANDS:
   - command: |
-      SOURCE="$PWD/.trivy-maven-repo/com/airorca/common-layer/1.0.0"
-      DEST="$HOME/.m2/repository/com/airorca/common-layer/1.0.0"
+      SOURCE="$PWD/.m2-repository"
+      DEST="$HOME/.m2/repository"
 
-      test -f "$SOURCE/common-layer-1.0.0.jar"
-      test -f "$SOURCE/common-layer-1.0.0.pom"
+      test -d "$SOURCE/com/airorca/common-layer/1.0.0"
 
       mkdir -p "$DEST"
       cp -a "$SOURCE/." "$DEST/"
+
+      test -f "$DEST/com/airorca/common-layer/1.0.0/common-layer-1.0.0.pom"
+      test -f "$DEST/com/airorca/common-layer/1.0.0/common-layer-1.0.0.jar"
     cwd: workspace
     run_before_linters: true
     continue_if_failed: false

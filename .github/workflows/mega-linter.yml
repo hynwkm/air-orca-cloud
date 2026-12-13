@@ -50,6 +50,14 @@ jobs:
           #persist-credentials: false # Comment this line and uncomment the next one if you use APPLY_FIXES
           persist-credentials: true # zizmor: ignore[artipacked]
           fetch-depth: 0 # If you use VALIDATE_ALL_CODEBASE = true, you can remove this line to improve performances
+
+      - name: Cache Maven Repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+            path: ~/.m2/repository
+            key: maven-${{ runner.os }}-${{ hashFiles('app/*/source/pom.xml') }}
+            restore-keys: |
+              maven-${{ runner.os }}-
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
@@ -72,14 +80,10 @@ jobs:
             mvn -B -f "$pom" dependency:go-offline
           done
           
-      - name: Prepare Common Layer for Trivy
+      - name: Prepare Maven Repository for MegaLinter
         run: |
-          SOURCE="$HOME/.m2/repository/com/airorca/common-layer/1.0.0"
-          DEST=".trivy-maven-repo/com/airorca/common-layer/1.0.0"
-
-          mkdir -p "$DEST"
-          cp "$SOURCE/common-layer-1.0.0.jar" "$DEST/"
-          cp "$SOURCE/common-layer-1.0.0.pom" "$DEST/"
+          mkdir -p .m2-repository
+          cp -a "$HOME/.m2/repository/." .m2-repository/
           
       # MegaLinter
       - name: MegaLinter
