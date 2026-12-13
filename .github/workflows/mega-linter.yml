@@ -103,9 +103,18 @@ jobs:
           JAVA_CHECKSTYLE_CONFIG_FILE: checkstyle.xml
           JAVA_PMD_CONFIG_FILE: java-pmd-ruleset.xml
           REPOSITORY_TRIVY_PRE_COMMANDS: |
-            mkdir -p "$HOME/.m2/repository/com/airorca/common-layer/1.0.0"
-            cp -a .trivy-maven-repo/com/airorca/common-layer/1.0.0/. \
-              "$HOME/.m2/repository/com/airorca/common-layer/1.0.0/"
+            - command: |
+                echo "MegaLinter HOME: $HOME"
+                echo "Checking staged Maven artifact..."
+
+                ls -la /github/workspace/.trivy-maven-repo/com/airorca/common-layer/1.0.0/
+
+                mkdir -p "$HOME/.m2/repository/com/airorca/common-layer/1.0.0"
+                cp -a /github/workspace/.trivy-maven-repo/com/airorca/common-layer/1.0.0/. "$HOME/.m2/repository/com/airorca/common-layer/1.0.0/"
+
+                echo "Checking container Maven repository..."
+                ls -la "$HOME/.m2/repository/com/airorca/common-layer/1.0.0/"
+              run_before_linters: true
 
       # Upload MegaLinter artifacts
       - name: Archive production artifacts
