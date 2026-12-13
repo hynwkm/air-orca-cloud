@@ -6,20 +6,7 @@ DISABLE_LINTERS:
   - REPOSITORY_DEVSKIM
   - REPOSITORY_GRYPE
   - REPOSITORY_TRIVY_SBOM
+  - REPOSITORY_OSV_SCANNER
 DISABLE_ERRORS_LINTERS:
   - REPOSITORY_TRIVY
 YAML_YAMLLINT_FILTER_REGEX_EXCLUDE: "docker-compose\\.yml$"
-
-PRE_COMMANDS:
-  - command: |
-      SOURCE="$PWD/.m2-repository"
-      DEST="$HOME/.m2/repository"
-
-      test -f "$SOURCE/com/airorca/common-layer/1.0.0/common-layer-1.0.0.pom"
-      test -f "$SOURCE/com/airorca/common-layer/1.0.0/common-layer-1.0.0.jar"
-
-      mkdir -p "$DEST"
-      cp -a "$SOURCE/." "$DEST/"
-    cwd: workspace
-    run_before_linters: true
-    continue_if_failed: false

@@ -51,13 +51,6 @@ jobs:
           persist-credentials: true # zizmor: ignore[artipacked]
           fetch-depth: 0 # If you use VALIDATE_ALL_CODEBASE = true, you can remove this line to improve performances
 
-      - name: Cache Maven Repository
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-            path: ~/.m2/repository
-            key: maven-${{ runner.os }}-${{ hashFiles('app/*/source/pom.xml') }}
-            restore-keys: |
-              maven-${{ runner.os }}-
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
@@ -79,12 +72,7 @@ jobs:
             echo "Resolving dependencies: $pom"
             mvn -B -f "$pom" dependency:go-offline
           done
-          
-      - name: Prepare Maven Repository for MegaLinter
-        run: |
-          mkdir -p .m2-repository
-          cp -a "$HOME/.m2/repository/." .m2-repository/
-          
+
       # MegaLinter
       - name: MegaLinter
         id: ml

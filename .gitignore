@@ -220,5 +220,3 @@ url-shortener.code-workspace
 # MegaLinter generated reports
 megalinter-reports/
 mega-linter.log
-
-.m2-repository/
