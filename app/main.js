@@ -51,14 +51,14 @@ function refreshRouteHint() {
   const r = findRoute($("from").value, $("to").value);
   $("route-hint").textContent = r
     ? "선택 노선: " +
-      airportLabel($("from").value) +
-      " ↔ " +
-      airportLabel($("to").value) +
-      " · 운항 기종 " +
-      r.model +
-      " · 전체 " +
-      r.seats +
-      "석"
+    airportLabel($("from").value) +
+    " ↔ " +
+    airportLabel($("to").value) +
+    " · 운항 기종 " +
+    r.model +
+    " · 전체 " +
+    r.seats +
+    "석"
     : "";
 }
 for (const [a, b] of [
@@ -167,7 +167,7 @@ function readDB() {
   if (!DEMO) return { booked: {}, requests: {}, reservations: [] };
   return JSON.parse(
     localStorage.getItem(DEMODB) ||
-      '{"booked":{},"requests":{},"reservations":[]}',
+    '{"booked":{},"requests":{},"reservations":[]}',
   );
 }
 function demoFlights(q) {
@@ -237,35 +237,44 @@ async function api(path, method = "GET", body, auth = false) {
     cache: "no-store",
     credentials: "omit",
   });
-  if (!res.ok)
-    throw Error("API 요청 실패 (" + res.status + "). 다시 확인해 주세요.");
+  if (!res.ok) {
+    // 공통 오류 형식이 없는 Gateway 응답은 HTTP 상태로 안내한다.
+    const detail = (await res.json().catch(() => null))?.error;
+    const error = new Error(
+      typeof detail?.message === "string" && detail.message.trim()
+        ? detail.message
+        : "API 요청 실패 (" + res.status + "). 다시 확인해 주세요.",
+    );
+    error.code = detail?.code;
+    throw error;
+  }
   return { status: res.status, data: await res.json() };
 }
 async function flights(q) {
   return SAMPLE_DATA
     ? demoFlights(q)
     : (
-        await api(
-          "/flights?" +
-            new URLSearchParams({
-              origin_code: q.from,
-              destination_code: q.to,
-              departure_date: q.date,
-            }),
-        )
-      ).data.flights;
+      await api(
+        "/flights?" +
+        new URLSearchParams({
+          origin_code: q.from,
+          destination_code: q.to,
+          departure_date: q.date,
+        }),
+      )
+    ).data.flights;
 }
 async function seats(f) {
   return SAMPLE_DATA
     ? demoSeats(f)
     : (
-        await api(
-          "/flights/" + encodeURIComponent(f.id) + "/seats",
-          "GET",
-          undefined,
-          true,
-        )
-      ).data.seats;
+      await api(
+        "/flights/" + encodeURIComponent(f.id) + "/seats",
+        "GET",
+        undefined,
+        true,
+      )
+    ).data.seats;
 }
 function getQuery() {
   return {
@@ -917,9 +926,9 @@ async function submitPayment(outcome) {
     if (r.status === "CONFIRMED" && r.reservationNumber) {
       payStatus(
         (DEMO ? "테스트 예약 확정 · 예시 예약번호 " : "예약 확정 · 예약번호 ") +
-          r.reservationNumber +
-          "\n" +
-          describe(legs),
+        r.reservationNumber +
+        "\n" +
+        describe(legs),
       );
       st.completed = true;
       $("confirm-seats").hidden = true;
@@ -1120,14 +1129,14 @@ $("schedule-form").onsubmit = (e) => {
   if (!r) return result("운항하지 않는 노선입니다.", true);
   result(
     airportLabel(a) +
-      " → " +
-      airportLabel(b) +
-      " | " +
-      r.model +
-      " · 전체 " +
-      r.seats +
-      "석. " +
-      apiNotice(),
+    " → " +
+    airportLabel(b) +
+    " | " +
+    r.model +
+    " · 전체 " +
+    r.seats +
+    "석. " +
+    apiNotice(),
   );
 };
 for (const b of document.querySelectorAll("[data-dest]"))
@@ -1328,11 +1337,11 @@ async function logout() {
   clearSession();
   location.assign(
     base +
-      "/logout?" +
-      new URLSearchParams({
-        client_id: CONFIG.clientId,
-        logout_uri: REDIRECT_URI,
-      }),
+    "/logout?" +
+    new URLSearchParams({
+      client_id: CONFIG.clientId,
+      logout_uri: REDIRECT_URI,
+    }),
   );
 }
 async function action(fn) {

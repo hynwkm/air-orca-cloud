@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.airorca</groupId>
+    <artifactId>air-orca-cloud</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>infra/aws/modules/lambda/layer/source</module>
+        <module>infra/aws/modules/lambda/create_reservation/source</module>
+        <module>infra/aws/modules/lambda/get_seat_availability/source</module>
+        <module>infra/aws/modules/lambda/handle_payment/source</module>
+    </modules>
+</project>

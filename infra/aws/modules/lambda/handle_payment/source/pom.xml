@@ -1,0 +1,160 @@
+<!--
+    ============================================================
+    Air Orca - handle-payment Lambda 빌드 설정
+    ============================================================
+
+    역할
+    - 더미 결제와 예약 결과 조회를 처리하고 예약 접수 Lambda를 호출한다.
+
+    빌드 방식
+    - Common Layer를 먼저 mvn install로 로컬 Maven 저장소에 등록한다.
+    - 이 모듈에서 mvn package를 실행하면 테스트를 거쳐
+      프로젝트 루트의 build/handle-payment.jar 파일을 생성한다.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+
+  <!-- ======================================================== -->
+  <!-- 1. 프로젝트 이름, 버전 및 패키징 형식 -->
+  <!-- ======================================================== -->
+  <!-- Maven 모델 버전 (공통) -->
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- 프로젝트 그룹 이름 (공통) -->
+  <groupId>com.airorca</groupId>
+
+  <!-- 결제 처리 Lambda 이름 (개별) -->
+  <artifactId>handle-payment</artifactId>
+
+  <!-- 프로그램 버전 (공통) -->
+  <version>1.0.0</version>
+
+  <!-- 패키징 방식 (공통) -->
+  <packaging>jar</packaging>
+
+  <!-- ======================================================== -->
+  <!-- 2. Java 컴파일 버전과 문자 인코딩 -->
+  <!-- ======================================================== -->
+  <properties>
+
+    <!-- Java 21 사용 -->
+    <maven.compiler.release>21</maven.compiler.release>
+
+    <!-- 문자 인코딩 -->
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <!-- 아래 BOM이 각 AWS SDK 모듈에 적용할 버전 -->
+    <aws.sdk.version>2.41.0</aws.sdk.version>
+
+  </properties>
+
+  <!-- ======================================================== -->
+  <!-- 3. AWS SDK 버전 관리 -->
+  <!-- ======================================================== -->
+  <!-- Common Layer의 실행 라이브러리와 SDK 버전을 일치시킨다. -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${aws.sdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <!-- ======================================================== -->
+  <!-- 4. 실행 및 테스트에 필요한 라이브러리 -->
+  <!-- ======================================================== -->
+  <!-- provided는 컴파일할 때 참조하고 Lambda 실행 시 Common Layer에서 불러온다. -->
+  <!-- test는 로컬 또는 CI에서 테스트할 때만 사용한다. -->
+  <dependencies>
+
+    <!-- Lambda 실행 라이브러리 -->
+    <dependency>
+      <groupId>com.amazonaws</groupId>
+      <artifactId>aws-lambda-java-core</artifactId>
+      <version>1.2.3</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- API Gateway 요청 및 응답 처리 -->
+    <dependency>
+      <groupId>com.amazonaws</groupId>
+      <artifactId>aws-lambda-java-events</artifactId>
+      <version>3.11.1</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- 예약 접수 Lambda를 동기 호출하는 SDK -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>lambda</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- 테스트에서만 로컬 DB로 예약 저장과 조회 검증 -->
+    <dependency>
+      <groupId>org.xerial</groupId>
+      <artifactId>sqlite-jdbc</artifactId>
+      <version>3.49.1.0</version>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- JUnit으로 이 Lambda의 동작과 예외 처리 검증 -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.13.4</version>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Common Layer의 Cognito 인증 정보 추출, DB 연결, 예약 요청 해시 계산 및 JSON 변환 기능 사용 -->
+    <dependency>
+      <groupId>com.airorca</groupId>
+      <artifactId>common-layer</artifactId>
+      <version>1.0.0</version>
+      <scope>provided</scope>
+    </dependency>
+
+  </dependencies>
+
+  <!-- ======================================================== -->
+  <!-- 5. 테스트 실행과 배포용 JAR 생성 -->
+  <!-- ======================================================== -->
+  <build>
+
+    <!-- 생성할 JAR 파일 이름 -->
+    <finalName>handle-payment</finalName>
+
+    <plugins>
+      <!-- Maven의 test 단계에서 JUnit 테스트 실행 -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.2</version>
+      </plugin>
+
+      <!-- Java 컴파일러 설정 -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+      </plugin>
+
+      <!-- Terraform의 local.build_dir에 함수 JAR만 생성 -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration>
+          <!-- 모듈의 source 폴더에서 여섯 단계 위에 있는 프로젝트 루트를 기준으로 경로 지정 -->
+          <outputDirectory>${project.basedir}/../../../../../../build</outputDirectory>
+        </configuration>
+      </plugin>
+
+    </plugins>
+
+  </build>
+
+</project>

@@ -1,0 +1,8 @@
+{
+    "folders": [{ "path": "." }],
+    "settings": {
+        "java.server.launchMode": "Standard",
+        "java.import.maven.enabled": true,
+        "java.import.projectSelection": "automatic"
+    }
+}
