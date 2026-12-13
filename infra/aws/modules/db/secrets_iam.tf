@@ -47,6 +47,8 @@ resource "aws_secretsmanager_secret_version" "app" {
 
 # Bootstrap only: the administrator is never registered with RDS Proxy.
 resource "aws_secretsmanager_secret" "admin" {
+  #checkov:skip=CKV_AWS_149:Using AWS managed Secrets Manager encryption key, matching application secrets
+  #checkov:skip=CKV2_AWS_57:Automatic rotation excluded from temporary lab scope; bootstrap password managed by Terraform
   name_prefix = "air-orca/bootstrap-admin-"
 }
 

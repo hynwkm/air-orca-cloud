@@ -98,9 +98,12 @@ def validate_existing_accounts(cursor, replication_host):
         expected_host = replication_host if user == "orca_repl" else "%"
         cursor.execute("SELECT Host FROM mysql.user WHERE User = %s", (user,))
         if any(row[0] != expected_host for row in cursor.fetchall()):
-            raise ValueError("Unexpected account host; review existing service accounts")
+            raise ValueError(
+                "Unexpected account host; review existing service accounts"
+            )
         cursor.execute(
-            "SELECT FROM_USER FROM mysql.role_edges WHERE TO_USER = %s AND TO_HOST = %s",
+            "SELECT FROM_USER FROM mysql.role_edges "
+            "WHERE TO_USER = %s AND TO_HOST = %s",
             (user, expected_host),
         )
         if cursor.fetchall():
@@ -118,7 +121,8 @@ def configure_users(cursor, accounts, replication_host, context):
             (user, host, accounts[user]["password"]),
         )
         cursor.execute(
-            "ALTER USER %s@%s IDENTIFIED WITH caching_sha2_password BY %s REQUIRE SSL",
+            "ALTER USER %s@%s IDENTIFIED WITH caching_sha2_password "
+            "BY %s REQUIRE SSL",
             (user, host, accounts[user]["password"]),
         )
         # These four service accounts are owned by this initializer. Remove stale
@@ -143,7 +147,8 @@ def initialize(context):
     with connect(admin, context) as connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT GET_LOCK('air-orca-db-init', 5)")
-            if cursor.fetchone()[0] != 1:
+            lock_result = cursor.fetchone()
+            if lock_result is None or lock_result[0] != 1:
                 raise RuntimeError("Another database initializer is running")
             # Closing the connection releases GET_LOCK even on failure.
             validate_existing_accounts(cursor, replication_host)
@@ -166,4 +171,6 @@ def lambda_handler(event, context):
         # A raised exception (rather than statusCode:500) fails Terraform invocation.
         code = exc.args[0] if isinstance(exc, pymysql.err.MySQLError) else None
         suffix = f", mysql_code={code}" if isinstance(code, int) else ""
-        raise RuntimeError(f"DB initialization failed: {type(exc).__name__}{suffix}") from None
+        raise RuntimeError(
+            f"DB initialization failed: {type(exc).__name__}{suffix}"
+        ) from None

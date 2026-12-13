@@ -42,6 +42,7 @@ resource "aws_security_group" "db_init" {
   vpc_id      = var.vpc_id
 
   egress {
+    description     = "MySQL TLS connection to Aurora for database initialization"
     protocol        = "tcp"
     from_port       = 3306
     to_port         = 3306
@@ -49,6 +50,7 @@ resource "aws_security_group" "db_init" {
   }
 
   egress {
+    description     = "HTTPS access to the Secrets Manager VPC endpoint"
     protocol        = "tcp"
     from_port       = 443
     to_port         = 443
@@ -57,6 +59,7 @@ resource "aws_security_group" "db_init" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "db_init_to_aurora" {
+  description                  = "Allow database initialization from the bootstrap Lambda"
   security_group_id            = var.aurora_security_group_id
   referenced_security_group_id = aws_security_group.db_init.id
   ip_protocol                  = "tcp"
@@ -65,6 +68,7 @@ resource "aws_vpc_security_group_ingress_rule" "db_init_to_aurora" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "db_init_to_secrets" {
+  description                  = "Allow bootstrap Lambda to read database secrets over HTTPS"
   security_group_id            = var.endpoint_security_group_id
   referenced_security_group_id = aws_security_group.db_init.id
   ip_protocol                  = "tcp"
@@ -73,6 +77,8 @@ resource "aws_vpc_security_group_ingress_rule" "db_init_to_secrets" {
 }
 
 resource "aws_cloudwatch_log_group" "db_init" {
+  #checkov:skip=CKV_AWS_158:Customer-managed KMS keys excluded from initial lab scope, matching Lambda logs
+  #checkov:skip=CKV_AWS_338:Development project retains logs for 30 days, matching other Lambda log groups
   name              = "/aws/lambda/air-orca-db-init"
   retention_in_days = 30
 }
@@ -111,12 +117,19 @@ resource "aws_iam_role_policy_attachment" "db_init" {
 }
 
 resource "aws_lambda_function" "db_init" {
+  #checkov:skip=CKV_AWS_50:X-Ray tracing excluded from initial implementation, matching application Lambdas
+  #checkov:skip=CKV_AWS_116:Terraform invokes synchronously; failures are returned to apply, not an async queue
+  #checkov:skip=CKV_AWS_173:Environment contains endpoint addresses and secret ARNs, never secret values
+  #checkov:skip=CKV_AWS_272:Code signing deferred until a signing pipeline exists, matching application Lambdas
   function_name = "air-orca-db-init"
   role          = aws_iam_role.db_init.arn
   handler       = "handler.lambda_handler"
   runtime       = "python3.13"
   timeout       = 180
   memory_size   = 256
+
+  # Only one deployment-time initializer may execute at a time.
+  reserved_concurrent_executions = 1
 
   filename         = data.archive_file.db_init.output_path
   source_code_hash = data.archive_file.db_init.output_base64sha256

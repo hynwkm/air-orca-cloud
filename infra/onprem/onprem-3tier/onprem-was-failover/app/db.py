@@ -1,4 +1,4 @@
-#	MySQL 접속, 예약 조회 SQL, Heartbeat 조회, DB 상태 점검
+# MySQL 접속, 예약 조회 SQL, Heartbeat 조회, DB 상태 점검
 
 
 """
@@ -8,12 +8,21 @@ MySQL Database Connection and Query
 
 import logging
 import os
+from collections.abc import Callable
 from contextlib import suppress
 from functools import wraps
 from pathlib import Path
+from typing import Any, Concatenate, ParamSpec, TypeVar
 
 import mysql.connector
-from mysql.connector.errors import ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError
+from mysql.connector.errors import (
+    ConnectionTimeoutError,
+    ReadTimeoutError,
+    WriteTimeoutError,
+)
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
 
 
 # ==========================================
@@ -24,14 +33,18 @@ def get_connection(target="aws"):
 
     # AWS와 온프레미스의 계정/비밀번호를 별도로 사용한다.
     is_aws = target == "aws"
-    host = os.getenv("AWS_DB_HOST", "").strip() if is_aws else os.getenv("DB_HOST", "mysql-replica")
+    host = (
+        os.getenv("AWS_DB_HOST", "").strip()
+        if is_aws else os.getenv("DB_HOST", "mysql-replica")
+    )
     if is_aws and not host:
         return None
     try:
         password = Path(
             os.getenv(
                 "AWS_DB_PASSWORD_FILE" if is_aws else "DB_PASSWORD_FILE",
-                "/run/aws-secrets/orca_staff_password.txt" if is_aws else "/run/secrets/web_reader_password"
+                "/run/aws-secrets/orca_staff_password.txt"
+                if is_aws else "/run/secrets/web_reader_password"
             )
         ).read_text().strip()
     except FileNotFoundError:
@@ -77,10 +90,12 @@ def get_connection(target="aws"):
     )
 
 
-def _read_with_failover(query):
+def _read_with_failover(
+    query: Callable[Concatenate[Any, _P], _R],
+) -> Callable[_P, _R]:
     """조회 전체를 재시도한다. 쓰기 작업에는 사용하지 않는다."""
     @wraps(query)
-    def run(*args, **kwargs):
+    def run(*args: _P.args, **kwargs: _P.kwargs) -> _R:
         for target in ("aws", "onprem"):
             conn = None
             try:
@@ -91,18 +106,23 @@ def _read_with_failover(query):
             except mysql.connector.Error as error:
                 unavailable = error.errno in {
                     1040, 1053, 2002, 2003, 2005, 2006, 2013, 2055, 4031, 9501
-                } or isinstance(error, (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError))
+                } or isinstance(
+                    error,
+                    (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError),
+                )
                 # 인증/권한/SQL/인증서 오류는 설정 오류이므로 그대로 알린다.
                 if target == "onprem" or not unavailable:
                     raise
                 logging.getLogger(__name__).warning(
-                    "AWS DB unavailable; retrying read on on-premises (errno=%s)", error.errno
+                    "AWS DB unavailable; retrying read on on-premises (errno=%s)",
+                    error.errno,
                 )
             finally:
                 if conn is not None:
                     # 끊어진 연결의 정리 오류로 전환을 중단하지 않는다.
                     with suppress(mysql.connector.Error, OSError):
                         conn.close()
+        raise RuntimeError("No database connection is configured")
     return run
 
 

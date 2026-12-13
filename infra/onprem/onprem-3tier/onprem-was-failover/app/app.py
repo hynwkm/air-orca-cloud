@@ -1,4 +1,4 @@
-#Flask 실행, 직원 인증, 세션 관리, 예약 조회 API, 로그아웃
+# Flask 실행, 직원 인증, 세션 관리, 예약 조회 API, 로그아웃
 
 """
 Air Orca - On-Premises WAS
@@ -47,15 +47,16 @@ def read_secret(env_name, default_path):
 app = Flask(__name__)
 
 # 세션 서명용 Secret Key
-app.secret_key = read_secret(
+session_secret = read_secret(
     "SESSION_SECRET_KEY_FILE",
     "/run/secrets/session_secret_key"
 )
 
 # 너무 짧은 세션 키 사용 방지
-if len(app.secret_key) < 32:
+if len(session_secret) < 32:
     raise RuntimeError("Session secret key is too short")
 
+app.secret_key = session_secret
 
 # ==========================================
 # 3. 직원 계정 및 환경변수 설정
@@ -188,8 +189,6 @@ def to_kst(value):
     return value.astimezone(KST).isoformat(
         timespec="seconds"
     )
-
-
 
 
 # ==========================================
