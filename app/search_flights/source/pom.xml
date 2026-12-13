@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- 항공편 검색 Lambda의 Maven 의존성 관리, 컴파일, 테스트 및 JAR 패키징 설정 -->
+
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="
+             http://maven.apache.org/POM/4.0.0
+             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+
+    <!-- ================================================== -->
+    <!-- 1. Maven 프로젝트 기본 정보                         -->
+    <!-- ================================================== -->
+
+    <!-- Maven POM 모델 버전 -->
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Air Orca 공통 프로젝트 그룹 -->
+    <groupId>com.airorca</groupId>
+
+    <!-- 항공편 검색 Lambda의 고유 Artifact ID -->
+    <artifactId>search-flights</artifactId>
+
+    <!-- 기존 Lambda 모듈과 동일한 초기 버전 -->
+    <version>1.0.0</version>
+
+    <!-- Lambda 함수 자체의 Java 클래스만 JAR로 패키징 -->
+    <packaging>jar</packaging>
+
+
+    <!-- ================================================== -->
+    <!-- 2. Java 개발 환경 및 문자 인코딩 설정               -->
+    <!-- ================================================== -->
+
+    <properties>
+
+        <!-- Terraform의 java21 런타임과 컴파일 대상 일치 -->
+        <maven.compiler.release>21</maven.compiler.release>
+
+        <!-- 한글 주석 및 Java 소스 파일 인코딩 -->
+        <project.build.sourceEncoding>
+            UTF-8
+        </project.build.sourceEncoding>
+
+        <!-- Maven 테스트 보고서 인코딩 -->
+        <project.reporting.outputEncoding>
+            UTF-8
+        </project.reporting.outputEncoding>
+
+    </properties>
+
+
+    <!-- ================================================== -->
+    <!-- 3. 항공편 검색 Lambda 의존성 설정                   -->
+    <!-- ================================================== -->
+
+    <dependencies>
+
+
+        <!-- ============================================== -->
+        <!-- 3-1. Common Layer                              -->
+        <!-- ============================================== -->
+
+        <!--
+            기존 Common Layer에서 제공하는 공통 기능 사용
+
+            DatabaseConnection : RDS Proxy 연결
+            ApiResponse        : HTTP 응답 생성
+            JsonUtils          : JSON 직렬화
+            SecretProvider     : DB 인증 정보 조회
+
+            JDBC 드라이버 및 Secrets Manager SDK도
+            Common Layer에서 제공한다.
+
+            컴파일 전 Common Layer를 Maven 로컬 저장소에
+            install 해야 한다.
+
+            provided Scope를 사용하여 실행 환경에서
+            Common Layer가 제공하는 라이브러리를 참조한다.
+        -->
+        <dependency>
+
+            <groupId>com.airorca</groupId>
+
+            <artifactId>common-layer</artifactId>
+
+            <version>1.0.0</version>
+
+            <scope>provided</scope>
+
+        </dependency>
+
+
+        <!-- ============================================== -->
+        <!-- 3-2. AWS Lambda Java Core                      -->
+        <!-- ============================================== -->
+
+        <!--
+            Lambda 실행에 필요한 기본 인터페이스 제공
+
+            RequestHandler, Context 등 사용
+
+            SearchFlightsHandler.java에서 사용하며
+            기존 Common Layer 및 다른 Lambda와
+            동일한 버전을 유지한다.
+        -->
+        <dependency>
+
+            <groupId>com.amazonaws</groupId>
+
+            <artifactId>aws-lambda-java-core</artifactId>
+
+            <version>1.2.3</version>
+
+            <scope>provided</scope>
+
+        </dependency>
+
+
+        <!-- ============================================== -->
+        <!-- 3-3. AWS Lambda Java Events                    -->
+        <!-- ============================================== -->
+
+        <!--
+            API Gateway 요청 및 응답 이벤트 클래스 제공
+
+            APIGatewayProxyRequestEvent
+            APIGatewayProxyResponseEvent
+
+            GET /flights 요청의 Query String 추출에 사용
+
+            실제 실행 라이브러리는 Common Layer에서 제공
+        -->
+        <dependency>
+
+            <groupId>com.amazonaws</groupId>
+
+            <artifactId>aws-lambda-java-events</artifactId>
+
+            <version>3.11.1</version>
+
+            <scope>provided</scope>
+
+        </dependency>
+
+
+        <!-- ============================================== -->
+        <!-- 3-4. SQLite JDBC                               -->
+        <!-- ============================================== -->
+
+        <!--
+            항공편 검색 SQL 테스트용 데이터베이스
+
+            실제 Aurora MySQL 또는 RDS Proxy에 연결하지 않고
+            로컬 메모리 DB에서 검색 및 좌석 집계를 검증한다.
+
+            기존 GetSeatAvailability 및 HandlePayment와
+            동일한 테스트 라이브러리 버전을 사용한다.
+
+            test Scope이므로 실제 배포 JAR에는 포함하지 않는다.
+
+            MySQL 전용 SQL 동작은 별도 실제 MySQL 테스트가
+            필요하다.
+        -->
+        <dependency>
+
+            <groupId>org.xerial</groupId>
+
+            <artifactId>sqlite-jdbc</artifactId>
+
+            <version>3.49.1.0</version>
+
+            <scope>test</scope>
+
+        </dependency>
+
+
+        <!-- ============================================== -->
+        <!-- 3-5. JUnit 5                                   -->
+        <!-- ============================================== -->
+
+        <!--
+            항공편 검색 Lambda 단위 테스트 라이브러리
+
+            FlightSearchRequestTest
+            FlightRepositoryTest
+            SearchFlightsHandlerTest
+
+            입력값 검증, SQL 조회, HTTP 응답 테스트에 사용
+
+            test Scope이므로 실제 배포에는 포함하지 않는다.
+        -->
+        <dependency>
+
+            <groupId>org.junit.jupiter</groupId>
+
+            <artifactId>junit-jupiter</artifactId>
+
+            <version>5.13.4</version>
+
+            <scope>test</scope>
+
+        </dependency>
+
+    </dependencies>
+
+
+    <!-- ================================================== -->
+    <!-- 4. Maven 빌드 및 JAR 패키징 설정                    -->
+    <!-- ================================================== -->
+
+    <build>
+
+        <!--
+            최종 Lambda 배포 JAR 파일명
+
+            Terraform에서 참조하는 search-flights.jar와 일치
+        -->
+        <finalName>search-flights</finalName>
+
+
+        <plugins>
+
+
+            <!-- ========================================== -->
+            <!-- 4-1. Java 컴파일 설정                       -->
+            <!-- ========================================== -->
+
+            <!--
+                Java 소스코드를 Java 21 기준으로 컴파일
+
+                기존 Lambda와 동일한 Compiler Plugin 사용
+            -->
+            <plugin>
+
+                <groupId>org.apache.maven.plugins</groupId>
+
+                <artifactId>maven-compiler-plugin</artifactId>
+
+                <version>3.13.0</version>
+
+            </plugin>
+
+
+            <!-- ========================================== -->
+            <!-- 4-2. JUnit 단위 테스트 실행 설정            -->
+            <!-- ========================================== -->
+
+            <!--
+                Maven test 단계에서 JUnit 5 테스트 실행
+
+                테스트 실패 시 정상적인 빌드 완료를 방지
+
+                기존 Lambda 3개와 동일한 버전 사용
+            -->
+            <plugin>
+
+                <groupId>org.apache.maven.plugins</groupId>
+
+                <artifactId>maven-surefire-plugin</artifactId>
+
+                <version>3.5.2</version>
+
+            </plugin>
+
+
+            <!-- ========================================== -->
+            <!-- 4-3. Lambda JAR 패키징 설정                 -->
+            <!-- ========================================== -->
+
+            <!--
+                컴파일된 항공편 검색 Lambda 클래스를
+                search-flights.jar 파일로 생성한다.
+
+                Common Layer는 AWS Lambda에 별도로 연결하므로
+                Fat JAR 또는 Uber JAR를 생성하지 않는다.
+
+                최종 생성 위치:
+                air-orca-cloud/build/search-flights.jar
+
+                Terraform의 local.build_dir 경로와 일치시킨다.
+            -->
+            <plugin>
+
+                <groupId>org.apache.maven.plugins</groupId>
+
+                <artifactId>maven-jar-plugin</artifactId>
+
+                <version>3.4.2</version>
+
+                <configuration>
+
+                    <!--
+                        source 디렉터리에서 상위 3단계 이동하면
+                        air-orca-cloud 프로젝트 루트에 도달한다.
+                    -->
+                    <outputDirectory>
+                        ${project.basedir}/../../../build
+                    </outputDirectory>
+
+                </configuration>
+
+            </plugin>
+
+        </plugins>
+
+    </build>
+
+</project>
