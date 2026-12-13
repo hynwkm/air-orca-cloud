@@ -23,7 +23,7 @@ trap cleanup EXIT
   'PyMySQL==1.1.2' 'sqlparse==0.5.5' 'boto3==1.42.8' 'botocore==1.42.97'
 cp app/db-init/handler.py "$tmp/package/"
 cp -R app/db-init/grants "$tmp/package/"
-cp schema.sql "$tmp/package/"
+cp schema.sql flight-seed.sql "$tmp/package/"
 curl -fsS --retry 3 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
   -o "$tmp/package/rds-global-bundle.pem"
 (

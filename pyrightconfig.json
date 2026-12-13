@@ -1,6 +1,6 @@
 {
   "extraPaths": [
-    "infra/onprem/onprem-3tier/onprem-was/app"
+    "infra/onprem/onprem-3tier/onprem-was-failover/app"
   ],
   "reportMissingImports": "none"
 }

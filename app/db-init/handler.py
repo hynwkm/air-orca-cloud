@@ -64,7 +64,8 @@ def connect(admin, context):
                 host=os.environ["DB_HOST"], port=3306, database="airline",
                 user=admin["username"], password=admin["password"],
                 charset="utf8mb4", autocommit=True,
-                connect_timeout=5, read_timeout=10, write_timeout=10,
+                # Allow the 30-day flight/seat seed INSERT to finish.
+                connect_timeout=5, read_timeout=60, write_timeout=10,
                 ssl_ca=str(ROOT / "rds-global-bundle.pem"),
                 ssl_verify_cert=True, ssl_verify_identity=True,
             )
@@ -147,6 +148,9 @@ def initialize(context):
             # Closing the connection releases GET_LOCK even on failure.
             validate_existing_accounts(cursor, replication_host)
             initialize_schema(cursor, context)
+            for sql in statements(ROOT / "flight-seed.sql"):
+                check_time(context)
+                cursor.execute(sql)
             configure_users(cursor, accounts, replication_host, context)
     # No SQL, passwords, or secret payloads in logs or Terraform result/state.
     return {"status": "ok", "users": list(USERS)}

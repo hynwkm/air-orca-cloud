@@ -1,7 +1,7 @@
-# WAS 자동 DB 전환 비교본
+# WAS 자동 DB 전환
 
-원본 `../onprem-was/`는 유지했습니다. `changes.diff`에서 변경 부분을 비교할 수 있습니다.
-이 비교본을 처음부터 실행하면 AWS 구축 전후에 같은 WAS 코드를 사용합니다.
+온프레미스 WAS는 `onprem-was-failover`만 사용합니다.
+AWS 구축 전후에 같은 WAS 코드를 사용합니다.
 
 | 설정·상태 | 접속 대상 | 계정 |
 |---|---|---|
@@ -16,7 +16,7 @@
 
 ## 1. 온프레미스를 먼저 실행
 
-`onprem-3tier/start.sh`가 DB → 이 비교본 WAS → WEB 순서로 실행합니다.
+`onprem-3tier/start.sh`가 DB → WAS → WEB 순서로 실행합니다.
 Rocky의 Docker·RAID(`/srv/mysql-data`) 등 기존 서버 준비 조건은 동일합니다.
 `onprem-3tier` 폴더에서 실행합니다.
 
@@ -24,12 +24,12 @@ Rocky의 Docker·RAID(`/srv/mysql-data`) 등 기존 서버 준비 조건은 동�
 sudo bash start.sh
 ```
 
-이미지가 없으면 자동으로 다운로드·빌드합니다. 이전 비교본 이미지가 남아 있거나 소스 변경 후 다시 빌드할 때는 `sudo bash start.sh --prepare`를 사용합니다.
-비교본 `.env`가 없으면 기존 WAS의 `.env`, 그것도 없으면 비교본 `.env.example`에서 복사합니다.
-로그인 해시·세션 키는 비교본 `.secrets`에 준비하며, 기존 원본의 파일이 있으면 복사하여 유지합니다.
+이미지가 없으면 자동으로 다운로드·빌드합니다. 소스 변경 후 다시 빌드할 때는 `sudo bash start.sh --prepare`를 사용합니다.
+`.env`가 없으면 같은 폴더의 `.env.example`에서 복사합니다.
+로그인 해시·세션 키는 같은 폴더의 `.secrets`에 준비하며, 이미 있으면 유지합니다.
 최초 설치 시에는 직원 웹 로그인 비밀번호를 입력받고 세션 키를 생성합니다. Proxy 주소·AWS 비밀번호 입력은 요구하지 않습니다.
 
-비교본 `.env`의 AWS 설정은 다음처럼 둡니다. 현재 로컬 파일도 Proxy 주소가 비어 있습니다.
+AWS 구축 전에는 `.env`의 AWS 설정을 다음처럼 둡니다.
 기존 `DB_HOST=mysql-replica`, `DB_USER=web_reader` 및 웹 로그인 설정은 유지합니다.
 
 ```dotenv
@@ -41,7 +41,7 @@ AWS 비밀번호 파일은 아직 만들지 않아도 됩니다. 스크립트가
 이 폴더는 읽기 전용으로 마운트하며, 실행 전 검사 컨테이너와 WAS가 함께 읽을 수 있도록 `:z`로 SELinux 레이블을 지정합니다.
 `.env`와 `.secrets`는 Git 및 Docker 빌드 컨텍스트에서 제외됩니다.
 
-원본과 Compose 프로젝트명·컨테이너명이 같습니다. 원본 WAS가 이미 실행 중이면 최초 적용 시 비교본으로 교체됩니다.
+Compose 프로젝트명은 `air-orca-onprem-was`, WAS 컨테이너명은 `airorca-was`입니다.
 이후 AWS 구축 때문에 WAS 코드를 다시 바꾸거나 이미지를 다시 빌드할 필요는 없습니다. DB·WEB은 그대로 사용합니다.
 
 ## 2. AWS 구축 후 실제 값 입력
@@ -73,8 +73,8 @@ sudo docker compose up -d --no-build --force-recreate was
 AWS를 새로 구축해 주소나 비밀번호가 달라졌을 때도 같은 절차로 갱신합니다.
 
 Proxy 보안 그룹에는 WAS의 VPN 출발지 `172.16.10.100/32`에서 TCP 3306 접근을 허용해야 합니다.
-이 규칙은 현재 AWS에 적용했고, 메인 프로젝트와 `air-orca-cloud-main2`의 `infra/aws/modules/vpc/vpn.tf`에도 반영했습니다.
-실제 리소스는 main2 DB 테스트 Terraform state에서 관리합니다. 두 프로젝트로 같은 리소스를 중복 배포하지 마세요.
+관련 Terraform 설정은 `infra/aws/modules/vpc/vpn.tf`에 있습니다.
+DB 연동 테스트에는 프로젝트 내부의 `infra/aws/db-test` 구성을 사용합니다.
 Docker 트래픽의 VPN 라우팅/SNAT도 해당 출발지 주소와 일치해야 합니다.
 
 ## 전환 범위와 확인

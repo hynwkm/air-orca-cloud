@@ -76,18 +76,12 @@ dc() {
 }
 
 
-# 필수 .env 파일이 없으면 .env.example에서 자동 생성 (기존 ./env 파일이 있으면 .env로 복사)
+# 필수 .env 파일이 없으면 각 폴더의 .env.example에서 자동 생성
 if [[ ! -f "$DB_DIR/.env" && -f "$DB_DIR/.env.example" ]]; then
 	mv "$DB_DIR/.env.example" "$DB_DIR/.env"
 	log "Created $DB_DIR/.env from .env.example"
 fi
-if [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/env" ]]; then
-	mv "$WAS_DIR/env" "$WAS_DIR/.env"
-	log "Copied $WAS_DIR/env to $WAS_DIR/.env"
-elif [[ ! -f "$WAS_DIR/.env" && -f "$ROOT/onprem-was/.env" ]]; then
-	cp "$ROOT/onprem-was/.env" "$WAS_DIR/.env"
-	log "Copied existing WAS environment to $WAS_DIR/.env"
-elif [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/.env.example" ]]; then
+if [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/.env.example" ]]; then
 	cp "$WAS_DIR/.env.example" "$WAS_DIR/.env"
 	log "Created $WAS_DIR/.env from .env.example"
 fi
@@ -185,13 +179,6 @@ STAGE=secrets
 # WAS는 UID/GID 10001 사용. 기존 해시/세션 키를 유지하되 길이 미달 시 재생성한다.
 SECRET_DIR="$WAS_DIR/.secrets"
 install -d -o root -g 10001 -m 750 "$SECRET_DIR"
-# 기존 WAS에서 전환할 때 로그인 비밀번호와 세션 키를 보존한다.
-for name in staff_password_hash session_secret_key; do
-	old_secret="$ROOT/onprem-was/.secrets/$name.txt"
-	if [[ ! -e "$SECRET_DIR/$name.txt" && -s "$old_secret" ]]; then
-		cp "$old_secret" "$SECRET_DIR/$name.txt"
-	fi
-done
 # AWS 비밀번호는 선택 사항이며 생성하거나 입력받지 않는다.
 if [[ -f "$SECRET_DIR/orca_staff_password.txt" ]]; then
 	chown root:10001 "$SECRET_DIR/orca_staff_password.txt"
@@ -290,15 +277,7 @@ start_tier() {
 # DB → 실제 TCP 인증 및 6개 테이블 조회 검증 (빈 테이블도 허용).
 start_tier db 300
 STAGE=db-readiness
-# 환경변수 및 Secret은 DB 컨테이너 내부에서 해석한다.
-# shellcheck disable=SC2016
-timeout 30s docker exec -i mysql-replica sh -se <<'SH'
-MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -e "GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'db_monitor'@'%';" >/dev/null
-has_hb=$(MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -Nse "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'replication_heartbeat';")
-if [ "$has_hb" = "1" ]; then
-  MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -e "GRANT SELECT ON replication_heartbeat TO 'db_monitor'@'%';" >/dev/null
-fi
-SH
+# 권한은 mysql/init에서 최초 생성한다. 읽기 전용 복제 DB 재기동 시에는 조회만 검사한다.
 # 환경변수 및 Secret은 DB 컨테이너 내부에서 해석한다.
 # shellcheck disable=SC2016
 timeout 30s docker exec mysql-replica sh -ec '
@@ -331,7 +310,7 @@ STAGE=cleanup-examples
 
 for dir in "$DB_DIR" "$WAS_DIR"; do
 
-    # 비교본 WAS의 환경변수 예시는 재설정·비교용으로 유지
+    # WAS의 환경변수 예시는 재설정용으로 유지
     if [[ "$dir" != "$WAS_DIR" && -f "$dir/.env.example" ]]; then
         rm -f -- "$dir/.env.example"
         log "Removed: $dir/.env.example"

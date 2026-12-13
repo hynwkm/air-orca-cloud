@@ -60,6 +60,12 @@ variable "db_init_source_dir" {
   type        = string
 }
 
+variable "db_init_build_interpreter" {
+  description = "Interpreter executable and arguments for the local DB package build"
+  type        = list(string)
+  default     = null
+}
+
 variable "replication_host" {
   description = "Exact IPv4 source address Aurora sees for the on-premises replica"
   type        = string

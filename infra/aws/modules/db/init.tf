@@ -5,7 +5,8 @@ locals {
     [
       filesha256("${local.db_init_repo_root}/build.sh"),
       filesha256("${local.db_init_repo_root}/app/db-init/handler.py"),
-      filesha256("${local.db_init_repo_root}/schema.sql")
+      filesha256("${local.db_init_repo_root}/schema.sql"),
+      filesha256("${local.db_init_repo_root}/flight-seed.sql")
     ],
     [for name in sort(tolist(fileset("${local.db_init_repo_root}/app/db-init/grants", "*.sql"))) :
       filesha256("${local.db_init_repo_root}/app/db-init/grants/${name}")
@@ -20,6 +21,7 @@ resource "terraform_data" "db_init_build" {
 
   provisioner "local-exec" {
     working_dir = local.db_init_repo_root
+    interpreter = var.db_init_build_interpreter
     command     = "bash build.sh"
   }
 }

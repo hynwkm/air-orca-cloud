@@ -1,8 +1,10 @@
 # Aurora 초기화 Lambda
 
 `terraform apply`에서 Aurora 인스턴스 생성 후 `air-orca-db-init`을 호출한다.
-프로젝트 루트의 `schema.sql`을 빌드 시 Lambda 패키지에 포함하여
-테이블 7개를 만들고 계정 4개에 `grants/*.sql`을 적용한다.
+프로젝트 루트의 `schema.sql`과 `flight-seed.sql`을 빌드 시 Lambda 패키지에 포함한다.
+테이블 7개 생성 → 항공편·좌석 초기 데이터 추가 → 계정 4개에 `grants/*.sql` 적용 순서로 실행한다.
+`flight-seed.sql`은 한국 날짜 기준 다음 날부터 30일간 180편·33,120석을 생성한다.
+기존 운항편·좌석은 유지하고 누락분만 추가한다. 예약 데이터는 생성하지 않는다.
 스키마를 별도로 복제하거나 버전별 마이그레이션 엔진을 추가하지 않는다.
 
 | 계정 | 권한 |
@@ -18,6 +20,9 @@ write 계정도 항공편·좌석을 조회할 수 있다. 모든 업무 계정�
 
 ## 빌드·배포
 
+온프레미스 연동·binlog·WAS 조회만 시험할 때는 [DB 테스트 구성](../../infra/aws/db-test/README.md)을 사용한다.
+`infra/aws/db-test`에서 실행하면 업무 Lambda와 `common-layer.zip`이 필요하지 않다.
+
 Terraform을 실행하는 PC에 Bash, Python 3.12 이상과 pip, curl이 필요하다.
 Windows에서는 Git Bash 또는 WSL을 사용하고 `bash`가 PATH에 있어야 한다.
 배포 런타임은 Python 3.13이다. `build.sh`를 따로 실행할 필요는 없다.
@@ -30,7 +35,7 @@ terraform -chdir=infra/aws apply air-orca.tfplan
 ```
 
 `terraform apply`가 `terraform_data`의 `local-exec`로 `build.sh`를 자동 실행한다.
-이 스크립트가 `build/db-init/`에 코드, 의존성, 스키마, GRANT SQL, AWS 공개 RDS CA
+이 스크립트가 `build/db-init/`에 코드, 의존성, 스키마, 항공편 초기 데이터 SQL, GRANT SQL, AWS 공개 RDS CA
 인증서를 준비한 뒤 `archive_file`이 `build/db-init.zip`을 생성한다.
 이후 Lambda를 배포하고 Aurora가 준비되면 초기화 함수를 호출한다.
 패키지 준비에 실패하면 이후 ZIP 생성과 초기화 배포도 중단한다.
@@ -64,6 +69,8 @@ Python 실행 파일 이름이 `python`이면 Terraform 실행 환경에 `PYTHON
 - 초기화 소스·빌드 스크립트·SQL, DB 고유 ID, 시크릿 버전, 복제 IP가 변경되면 재실행한다.
   소스와 설정이 같으면 재빌드만으로 DB 초기화를 재호출하지 않는다.
   destroy에서도 호출하지 않는다. 실패 시 Terraform도 실패한다.
+- `flight-seed.sql` 변경도 초기화 재실행을 유발한다. 재실행 시점의 다음 날부터
+  30일을 대상으로 누락분을 추가하며, 매일 자동으로 실행되는 일정 작업은 아니다.
 - 자동 비밀번호 회전, 스키마 변경 마이그레이션, WAS 장애 전환, 복제 시작은 포함하지 않는다.
   온프레미스 직원 WAS → Proxy의 VPN 경로·SG 허용과 로컬 조회 계정은 별도 구성이다.
 
