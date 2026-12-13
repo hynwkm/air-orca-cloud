@@ -34,7 +34,13 @@ services:
     # WAS Health Check
     # /health API를 통해 WAS 및 AWS/온프레미스 DB 조회 가능 여부 확인
     healthcheck:
-      test: [ "CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('APP_PORT', '8000') + '/health', timeout=20).close()" ]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('APP_PORT', '8000') + '/health', timeout=20).close()",
+        ]
       interval: 30s
       timeout: 25s
       retries: 3
@@ -54,7 +60,7 @@ services:
 
     # 내부 서비스 포트, docker 네트워크 내부에서 사용
     expose:
-      - '${APP_PORT:-8000}'
+      - "${APP_PORT:-8000}"
     mem_limit: 512m
 
     # 정상 종료 대기

@@ -75,7 +75,6 @@ dc() {
 	(cd "$dir" && docker compose -f compose.yml "$@")
 }
 
-
 # 필수 .env 파일이 없으면 각 폴더의 .env.example에서 자동 생성
 if [[ ! -f "$DB_DIR/.env" && -f "$DB_DIR/.env.example" ]]; then
 	mv "$DB_DIR/.env.example" "$DB_DIR/.env"
@@ -220,9 +219,9 @@ if [[ ! -e "$HASH" ]]; then
 		log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
 	done
 
-    make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
-    unset STAFF_PASSWORD
-    WAS_SECRET_CHANGED=1
+	make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
+	unset STAFF_PASSWORD
+	WAS_SECRET_CHANGED=1
 else
 	make_secret "$HASH" ''
 fi
@@ -301,7 +300,6 @@ ip_status=$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' 
 [[ "$ip_status" == 403 ]] || fail "IP 직접 접속 차단 실패: http://${WEB_IP}/ HTTP $ip_status (기대: 403)"
 log 'WEB HTTP / Reverse Proxy OK'
 
-
 STAGE=summary
 for tier in db was web; do dc "$tier" ps; done
 
@@ -310,19 +308,19 @@ STAGE=cleanup-examples
 
 for dir in "$DB_DIR" "$WAS_DIR"; do
 
-    # WAS의 환경변수 예시는 재설정용으로 유지
-    if [[ "$dir" != "$WAS_DIR" && -f "$dir/.env.example" ]]; then
-        rm -f -- "$dir/.env.example"
-        log "Removed: $dir/.env.example"
-    fi
+	# WAS의 환경변수 예시는 재설정용으로 유지
+	if [[ "$dir" != "$WAS_DIR" && -f "$dir/.env.example" ]]; then
+		rm -f -- "$dir/.env.example"
+		log "Removed: $dir/.env.example"
+	fi
 
-    # Secrets 예시 디렉터리 삭제 (.secrets.example 및 구 secrets.example 모두 대응)
-    for sec_ex in "$dir/.secrets.example" "$dir/secrets.example"; do
-        if [[ -d "$sec_ex" ]]; then
-            rm -rf -- "$sec_ex"
-            log "Removed: $sec_ex"
-        fi
-    done
+	# Secrets 예시 디렉터리 삭제 (.secrets.example 및 구 secrets.example 모두 대응)
+	for sec_ex in "$dir/.secrets.example" "$dir/secrets.example"; do
+		if [[ -d "$sec_ex" ]]; then
+			rm -rf -- "$sec_ex"
+			log "Removed: $sec_ex"
+		fi
+	done
 
 done
 
