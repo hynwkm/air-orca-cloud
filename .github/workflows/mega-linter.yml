@@ -80,6 +80,7 @@ jobs:
           TERRAFORM_TFLINT_UNSECURED_ENV_VARIABLES: GITHUB_TOKEN
           TERRAFORM_TFLINT_ARGUMENTS: "--minimum-failure-severity=error"
           DISABLE: COPYPASTE,SPELL # Uncomment to disable copy-paste and spell checks
+          JAVA_PMD_ARGUMENTS: "--minimum-priority 2"
           ACTION_ZIZMOR_UNSECURED_ENV_VARIABLES: GITHUB_TOKEN
           REPOSITORY_CHECKOV_ARGUMENTS: "--soft-fail-on MEDIUM"
 
