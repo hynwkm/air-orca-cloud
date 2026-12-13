@@ -15,9 +15,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # 컨테이너 내부 작업 디렉터리 설정
 WORKDIR /app
 
-# RDS Proxy의 ACM 인증서 검증에 사용할 공인 CA 저장소
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+# Python 공식 slim 이미지에 포함된 공인 CA 저장소를 RDS Proxy 인증서 검증에 사용
+RUN test -s /etc/ssl/certs/ca-certificates.crt
 
 # Python 라이브러리 파일 복사
 
