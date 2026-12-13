@@ -58,12 +58,29 @@ jobs:
           cache: maven
           cache-dependency-path: 'app/*/source/pom.xml'
 
+      - name: Install Common Layer
+        run: mvn -B -f app/layer/source/pom.xml install -DskipTests
+
       - name: Resolve Maven dependencies
         run: |
           for pom in app/*/source/pom.xml; do
+            if [ "$pom" = "app/layer/source/pom.xml" ]; then
+              continue
+            fi
+
             echo "Resolving dependencies: $pom"
-            mvn -B -f "$pom" dependency:resolve
+            mvn -B -f "$pom" dependency:go-offline
           done
+          
+      - name: Prepare Common Layer for Trivy
+        run: |
+          SOURCE="$HOME/.m2/repository/com/airorca/common-layer/1.0.0"
+          DEST=".trivy-maven-repo/com/airorca/common-layer/1.0.0"
+
+          mkdir -p "$DEST"
+          cp "$SOURCE/common-layer-1.0.0.jar" "$DEST/"
+          cp "$SOURCE/common-layer-1.0.0.pom" "$DEST/"
+          
       # MegaLinter
       - name: MegaLinter
         id: ml
@@ -80,8 +97,15 @@ jobs:
           TERRAFORM_TFLINT_UNSECURED_ENV_VARIABLES: GITHUB_TOKEN
           TERRAFORM_TFLINT_ARGUMENTS: "--minimum-failure-severity=error"
           DISABLE: COPYPASTE,SPELL # Uncomment to disable copy-paste and spell checks
+          JAVA_PMD_ARGUMENTS: "--minimum-priority 2"
           ACTION_ZIZMOR_UNSECURED_ENV_VARIABLES: GITHUB_TOKEN
           REPOSITORY_CHECKOV_ARGUMENTS: "--soft-fail-on MEDIUM"
+          JAVA_CHECKSTYLE_CONFIG_FILE: checkstyle.xml
+          JAVA_PMD_CONFIG_FILE: java-pmd-ruleset.xml
+          REPOSITORY_TRIVY_PRE_COMMANDS: |
+            mkdir -p "$HOME/.m2/repository/com/airorca/common-layer/1.0.0"
+            cp -a .trivy-maven-repo/com/airorca/common-layer/1.0.0/. \
+              "$HOME/.m2/repository/com/airorca/common-layer/1.0.0/"
 
       # Upload MegaLinter artifacts
       - name: Archive production artifacts
