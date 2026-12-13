@@ -63,10 +63,13 @@
         <mysql.connector.version>9.7.0</mysql.connector.version>
 
         <!-- Jackson JSON 처리 라이브러리 -->
-        <jackson.version>2.21.6</jackson.version>
+        <jackson.version>2.21.7</jackson.version>
 
         <!-- AWS SDK for Java v2 -->
         <aws.sdk.version>2.41.0</aws.sdk.version>
+
+        <!-- Netty 보안 취약점 대응 버전 -->
+        <netty.version>4.1.137.Final</netty.version>
 
         <!-- JUnit 5 단위 테스트 -->
         <junit.version>5.13.4</junit.version>
@@ -108,7 +111,20 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            
+            <!--
+                 Netty BOM
 
+                AWS SDK의 간접 의존성인 Netty 라이브러리의
+                버전을 통합 관리하고 보안 취약점에 대응
+            -->
+            <dependency>
+                <groupId>io.netty</groupId>
+                <artifactId>netty-bom</artifactId>
+                <version>${netty.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
 
             <!--
                 AWS SDK BOM
