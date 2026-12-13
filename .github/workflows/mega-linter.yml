@@ -55,9 +55,9 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
           cache: maven
-          cache-dependency-path: 'app/*/source/pom.xml'
+          cache-dependency-path: "app/*/source/pom.xml"
 
       - name: Install Common Layer
         run: mvn -B -f app/layer/source/pom.xml install -DskipTests
