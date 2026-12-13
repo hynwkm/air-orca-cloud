@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- 예약 처리 SQS Worker Lambda의 Maven 의존성 및 JAR 빌드 설정 -->
+
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="
+         http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+
+    <!-- ================================================== -->
+    <!-- 1. Maven 프로젝트 기본 설정                        -->
+    <!-- ================================================== -->
+
+    <!-- Maven 프로젝트 모델 버전 -->
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Air Orca 프로젝트 공통 그룹명 -->
+    <groupId>com.airorca</groupId>
+
+    <!-- 예약 처리 Worker 전용 Maven 식별자 -->
+    <artifactId>process-reservation</artifactId>
+
+    <!-- 기존 Lambda와 동일한 초기 버전 -->
+    <version>1.0.0</version>
+
+    <!-- AWS Lambda 배포용 JAR 형식 -->
+    <packaging>jar</packaging>
+
+    <!-- 프로젝트 이름 -->
+    <name>Air Orca - Process Reservation Lambda</name>
+
+    <!-- 프로젝트 설명 -->
+    <description>
+        SQS 예약 요청 처리 및 Aurora MySQL 예약 확정
+    </description>
+
+
+    <!-- ================================================== -->
+    <!-- 2. 개발 환경 및 라이브러리 버전 설정               -->
+    <!-- ================================================== -->
+
+    <properties>
+
+        <!-- Terraform의 java21 런타임과 동일하게 컴파일 -->
+        <maven.compiler.release>21</maven.compiler.release>
+
+        <!-- 한글 소스코드 문자 인코딩 -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- 테스트 및 보고서 문자 인코딩 -->
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+
+        <!-- 기존 Common Layer 버전 -->
+        <common.layer.version>1.0.0</common.layer.version>
+
+        <!-- AWS Lambda 실행 인터페이스 -->
+        <aws.lambda.core.version>1.2.3</aws.lambda.core.version>
+
+        <!-- AWS Lambda SQS 이벤트 처리 -->
+        <aws.lambda.events.version>3.11.1</aws.lambda.events.version>
+
+
+        <!-- JUnit 5 테스트 라이브러리 -->
+        <junit.version>5.13.4</junit.version>
+
+
+        <!-- Java 컴파일 Plugin -->
+        <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
+
+        <!-- JUnit 테스트 실행 Plugin -->
+        <maven.surefire.plugin.version>3.5.2</maven.surefire.plugin.version>
+
+        <!-- JAR 패키징 Plugin -->
+        <maven.jar.plugin.version>3.4.2</maven.jar.plugin.version>
+
+    </properties>
+
+
+    <!-- ================================================== -->
+    <!-- 3. Dependency 설정                                -->
+    <!-- ================================================== -->
+
+    <dependencies>
+
+
+        <!-- ============================================== -->
+        <!-- 3-1. Common Layer                             -->
+        <!-- ============================================== -->
+
+        <!--
+            기존 Common Layer 재사용
+
+            DatabaseConnection : RDS Proxy Writer 연결
+            ReservationRequest : SQS 예약 요청 DTO 및 입력 검증
+            RequestHashUtils   : 예약 요청 해시 검증
+            JsonUtils          : JSON 직렬화 및 역직렬화
+
+            MySQL JDBC, Jackson, Secrets Manager SDK는
+            기존 Common Layer에서 제공한다.
+
+            provided Scope를 사용하여 컴파일 및 테스트 시 참조하고,
+            Worker JAR에 공통 라이브러리를 중복 패키징하지 않는다.
+        -->
+        <dependency>
+            <groupId>com.airorca</groupId>
+            <artifactId>common-layer</artifactId>
+            <version>${common.layer.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+
+        <!-- ============================================== -->
+        <!-- 3-2. AWS Lambda 기본 라이브러리                -->
+        <!-- ============================================== -->
+
+        <!--
+            AWS Lambda 실행 인터페이스 제공
+
+            RequestHandler 및 Context 등
+            Lambda 실행에 필요한 기본 클래스를 사용한다.
+
+            ProcessReservationHandler.java에서 사용한다.
+        -->
+        <dependency>
+            <groupId>com.amazonaws</groupId>
+            <artifactId>aws-lambda-java-core</artifactId>
+            <version>${aws.lambda.core.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+
+        <!-- ============================================== -->
+        <!-- 3-3. AWS Lambda SQS 이벤트 처리                -->
+        <!-- ============================================== -->
+
+        <!--
+            AWS Lambda SQS 이벤트 클래스 제공
+
+            SQSEvent
+            SQSEvent.SQSMessage
+
+            SQS Event Source Mapping을 통해 전달받은
+            예약 메시지의 Body와 Message ID를 추출한다.
+
+            메시지 수신 및 삭제는 AWS Event Source Mapping에서
+            수행하므로 별도의 SQS SDK 의존성을 추가하지 않는다.
+        -->
+        <dependency>
+            <groupId>com.amazonaws</groupId>
+            <artifactId>aws-lambda-java-events</artifactId>
+            <version>${aws.lambda.events.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+
+        <!-- ============================================== -->
+        <!-- 3-4. 단위 테스트 라이브러리                    -->
+        <!-- ============================================== -->
+
+        <!--
+            JUnit 5
+
+            SQS 요청 검증
+            예약 처리 결과 검증
+            요청 해시 검증
+            멱등성 및 재시도 정책 검증 등에 사용한다.
+
+            test Scope이므로 실제 AWS 배포용 JAR에는
+            테스트 라이브러리를 포함하지 않는다.
+
+            MySQL 행 잠금 및 트랜잭션 검증은
+            별도의 테스트용 MySQL에서 수행한다.
+
+            SQLite 의존성은 추가하지 않는다.
+        -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+
+    <!-- ================================================== -->
+    <!-- 4. Maven 빌드 및 패키징 설정                       -->
+    <!-- ================================================== -->
+
+    <build>
+
+        <!--
+            Terraform에서 참조하는 배포용 JAR 파일명
+
+            최종 생성 파일:
+            process-reservation.jar
+        -->
+        <finalName>process-reservation</finalName>
+
+
+        <plugins>
+
+
+            <!-- ========================================== -->
+            <!-- 4-1. Java 컴파일 설정                      -->
+            <!-- ========================================== -->
+
+            <plugin>
+
+                <groupId>org.apache.maven.plugins</groupId>
+
+                <artifactId>maven-compiler-plugin</artifactId>
+
+                <version>${maven.compiler.plugin.version}</version>
+
+                <configuration>
+
+                    <!-- Java 21 기준 컴파일 -->
+                    <release>${maven.compiler.release}</release>
+
+                    <!-- 한글 주석 및 문자열 인코딩 -->
+                    <encoding>${project.build.sourceEncoding}</encoding>
+
+                </configuration>
+
+            </plugin>
+
+
+            <!-- ========================================== -->
+            <!-- 4-2. JUnit 단위 테스트 실행 설정           -->
+            <!-- ========================================== -->
+
+            <plugin>
+
+                <groupId>org.apache.maven.plugins</groupId>
+
+                <artifactId>maven-surefire-plugin</artifactId>
+
+                <version>${maven.surefire.plugin.version}</version>
+
+                <configuration>
+
+                    <!-- 테스트를 기본적으로 실행하도록 설정 -->
+                    <skipTests>false</skipTests>
+
+                </configuration>
+
+            </plugin>
+
+
+            <!-- ========================================== -->
+            <!-- 4-3. AWS Lambda JAR 패키징 설정            -->
+            <!-- ========================================== -->
+
+            <plugin>
+
+                <groupId>org.apache.maven.plugins</groupId>
+
+                <artifactId>maven-jar-plugin</artifactId>
+
+                <version>${maven.jar.plugin.version}</version>
+
+                <configuration>
+
+                    <!--
+                        프로젝트 루트의 build 디렉터리에
+                        예약 처리 Lambda 배포용 JAR을 생성한다.
+
+                        project.basedir는 pom.xml이 존재하는
+                        source 디렉터리를 의미한다.
+
+                        상위 디렉터리 6단계를 이동하여
+                        air-orca-cloud 프로젝트 루트에 도달한다.
+
+                        Terraform local.build_dir와 동일한 경로를 사용한다.
+
+                        최종 생성 위치:
+                        air-orca-cloud/build/process-reservation.jar
+                    -->
+                    <outputDirectory>
+                        ${project.basedir}/../../../../../../build
+                    </outputDirectory>
+
+                </configuration>
+
+            </plugin>
+
+        </plugins>
+
+    </build>
+
+</project>
