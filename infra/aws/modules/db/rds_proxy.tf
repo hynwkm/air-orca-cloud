@@ -11,9 +11,9 @@ resource "aws_db_proxy" "orca" {
   role_arn            = aws_iam_role.proxy.arn
   default_auth_scheme = "NONE" # 기본 인증 방식 '없음' 선택 → Secrets Manager 인증 사용
 
-  # orca_read, orca_write 동시 연결
+  # Customer and staff accounts only. Replication connects directly to Aurora.
   dynamic "auth" {
-    for_each = aws_secretsmanager_secret.app
+    for_each = local.proxy_secrets
 
     content {
       auth_scheme               = "SECRETS"                     # Secrets Manager 사용
@@ -26,7 +26,8 @@ resource "aws_db_proxy" "orca" {
   # 이후 Proxy 생성
   depends_on = [
     aws_secretsmanager_secret_version.app, # 보안 암호 값 저장 완료
-    aws_iam_role_policy.read_secrets       # IAM 조회 권한 설정 완료
+    aws_iam_role_policy.read_secrets,      # IAM 조회 권한 설정 완료
+    aws_lambda_invocation.db_init          # 실제 DB 사용자 및 테이블 생성 완료
   ]
 }
 

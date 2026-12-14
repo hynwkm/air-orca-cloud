@@ -63,6 +63,93 @@ build_pre_sign_up() {
 	echo "    Created: $jar_file"
 }
 
+# Build the Python DB initialization Lambda.
+build_db_init() (
+	local python="${PYTHON:-python3}"
+	local tmp
+
+	for command_name in "$python" curl; do
+		if ! command -v "$command_name" >/dev/null 2>&1; then
+			echo "ERROR: Required command not found: $command_name" >&2
+			exit 1
+		fi
+	done
+
+	for file in \
+		"$APP_DIR/db-init/handler.py" \
+		"$ROOT_DIR/schema.sql" \
+		"$ROOT_DIR/seed.sql"; do
+		if [[ ! -f "$file" ]]; then
+			echo "ERROR: Required DB initialization file not found: $file" >&2
+			exit 1
+		fi
+	done
+
+	if [[ ! -d "$APP_DIR/db-init/grants" ]]; then
+		echo "ERROR: DB initialization grants directory not found" >&2
+		exit 1
+	fi
+
+	echo
+	echo "==> Building db-init"
+
+	tmp=$(mktemp -d "$BUILD_DIR/.db-init.XXXXXX")
+	# Called indirectly by the EXIT trap.
+	# shellcheck disable=SC2329
+	cleanup() {
+		case "$tmp" in
+		"$BUILD_DIR"/.db-init.*)
+			rm -rf -- "$tmp"
+			;;
+		*)
+			echo "ERROR: Refusing cleanup outside build directory" >&2
+			return 1
+			;;
+		esac
+	}
+
+	trap cleanup EXIT
+
+	# Install Python dependencies into the deployment package.
+	"$python" -m pip install --no-compile --target "$tmp/package" \
+		'PyMySQL==1.1.2' \
+		'sqlparse==0.5.5' \
+		'boto3==1.42.8' \
+		'botocore==1.42.97'
+
+	# Copy the Lambda handler and database initialization files.
+	cp "$APP_DIR/db-init/handler.py" "$tmp/package/"
+	cp -R "$APP_DIR/db-init/grants" "$tmp/package/"
+	cp "$ROOT_DIR/schema.sql" "$ROOT_DIR/seed.sql" "$tmp/package/"
+
+	# Download the Amazon RDS CA certificate bundle.
+	curl -fsS --retry 3 \
+		https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+		-o "$tmp/package/rds-global-bundle.pem"
+
+	# Validate the handler import and RDS CA certificate.
+	(
+		cd "$tmp/package"
+		"$python" -B -c \
+			"import handler, ssl; ssl.create_default_context(cafile='rds-global-bundle.pem')"
+	)
+
+	# Preserve the previous package until the new package is ready.
+	if [[ -e "$BUILD_DIR/db-init" ]]; then
+		mv "$BUILD_DIR/db-init" "$tmp/previous"
+	fi
+
+	if ! mv "$tmp/package" "$BUILD_DIR/db-init"; then
+		if [[ -e "$tmp/previous" ]]; then
+			mv "$tmp/previous" "$BUILD_DIR/db-init"
+		fi
+		echo "ERROR: Failed to install DB initialization package" >&2
+		exit 1
+	fi
+
+	echo "    Created: $BUILD_DIR/db-init"
+)
+
 # Build the shared Lambda layer.
 build_maven_project layer
 
@@ -92,6 +179,9 @@ done
 
 # Build the Cognito Pre Sign-up Lambda.
 build_pre_sign_up
+
+# Build the Python DB initialization Lambda.
+build_db_init
 
 echo
 echo "==> All deployment artifacts are ready:"

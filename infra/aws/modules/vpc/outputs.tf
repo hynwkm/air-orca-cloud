@@ -1,4 +1,12 @@
 # Lambda 모듈: Lambda VPC 설정에 사용
+output "vpc_id" {
+  value = aws_vpc.main.id
+}
+
+output "endpoint_security_group_id" {
+  value = aws_security_group.endpoint.id
+}
+
 output "private_subnet_ids" {
   value = [for k in sort(keys(aws_subnet.app)) : aws_subnet.app[k].id]
 }

@@ -43,11 +43,19 @@ module "db" {
     aws = aws
   }
 
+  db_subnet_group_name        = module.vpc.db_subnet_group_name
   private_db_subnet_ids       = module.vpc.private_db_subnet_ids
   db_availability_zones       = module.vpc.db_availability_zones
   aurora_security_group_id    = module.vpc.aurora_security_group_id
   rds_proxy_security_group_id = module.vpc.rds_proxy_security_group_id
   db_password                 = var.db_password
+  replication_host            = var.db_replication_host
+  db_init_source_dir          = "${local.build_dir}/db-init"
+  vpc_id                      = module.vpc.vpc_id
+  endpoint_security_group_id  = module.vpc.endpoint_security_group_id
+
+  # Include endpoint creation/readiness, not just its security group ID.
+  depends_on = [module.vpc]
 }
 
 module "waf" {

@@ -6,10 +6,10 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # 실제 저장소 구조: infra/onprem/onprem-3tier/onprem-{db,was,web}
 # ROOT는 start.sh 위치이므로 Git clone 경로나 VM 배치 경로에 무관하다.
 DB_DIR="$ROOT/onprem-db"
-WAS_DIR="$ROOT/onprem-was"
+WAS_DIR="$ROOT/onprem-was-failover"
 WEB_DIR="$ROOT/onprem-web"
 RAID=/srv/mysql-data
-WAS_IMAGE=airorca-was:1.0
+WAS_IMAGE=airorca-was:failover
 WEB_URL="${WEB_URL:-http://staff.air-orca.internal}"
 WEB_IP="${WEB_IP:-172.16.10.100}"
 PREPARE=0
@@ -32,7 +32,7 @@ on_error() {
 trap 'on_error "$?" "$LINENO"' ERR
 
 # --prepare: 최초 이미지 다운로드/빌드가 필요한 경우에만 사용.
-# 기본 실행은 로컬 이미지만 사용하므로 AWS/인터넷 단절에도 대응 가능.
+# 기본 실행은 기존 이미지를 재사용하며, 이미지가 없을 때만 다운로드/빌드한다.
 case "${1:-}" in
 '') ;;
 --prepare) PREPARE=1 ;;
@@ -41,6 +41,7 @@ esac
 [[ $# -le 1 ]] || fail '인자가 너무 많습니다.'
 [[ $EUID -eq 0 ]] || fail 'sudo bash start.sh 로 실행하세요.'
 cd "$ROOT"
+[[ -f "$ROOT/../../../schema.sql" ]] || fail '프로젝트 루트의 schema.sql 누락 (저장소 폴더 구조를 유지하세요)'
 
 # 동일 스크립트의 동시 실행 방지 (별도 수동 Compose 명령까지 막지는 않음).
 for cmd in docker mountpoint findmnt flock curl setfacl timeout; do
@@ -74,20 +75,16 @@ dc() {
 	(cd "$dir" && docker compose -f compose.yml "$@")
 }
 
-
-# 필수 .env 파일이 없으면 .env.example에서 자동 생성 (기존 ./env 파일이 있으면 .env로 복사)
+# 필수 .env 파일이 없으면 각 폴더의 .env.example에서 자동 생성
 if [[ ! -f "$DB_DIR/.env" && -f "$DB_DIR/.env.example" ]]; then
 	mv "$DB_DIR/.env.example" "$DB_DIR/.env"
 	log "Created $DB_DIR/.env from .env.example"
 fi
-if [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/env" ]]; then
-	mv "$WAS_DIR/env" "$WAS_DIR/.env"
-	log "Copied $WAS_DIR/env to $WAS_DIR/.env"
-elif [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/.env.example" ]]; then
-	mv "$WAS_DIR/.env.example" "$WAS_DIR/.env"
+if [[ ! -f "$WAS_DIR/.env" && -f "$WAS_DIR/.env.example" ]]; then
+	cp "$WAS_DIR/.env.example" "$WAS_DIR/.env"
 	log "Created $WAS_DIR/.env from .env.example"
 fi
-[[ -f "$WAS_DIR/.env" ]] || fail "$WAS_DIR/.env 누락 (onprem-was/.env.example을 .env로 복사하세요)"
+[[ -f "$WAS_DIR/.env" ]] || fail "$WAS_DIR/.env 누락 (onprem-was-failover/.env.example을 .env로 복사하세요)"
 
 for tier in db was web; do
 	dir=$(tier_dir "$tier")
@@ -180,7 +177,12 @@ docker image inspect "$WAS_IMAGE" >/dev/null || fail "$WAS_IMAGE 누락"
 STAGE=secrets
 # WAS는 UID/GID 10001 사용. 기존 해시/세션 키를 유지하되 길이 미달 시 재생성한다.
 SECRET_DIR="$WAS_DIR/.secrets"
-install -d -m 700 "$SECRET_DIR"
+install -d -o root -g 10001 -m 750 "$SECRET_DIR"
+# AWS 비밀번호는 선택 사항이며 생성하거나 입력받지 않는다.
+if [[ -f "$SECRET_DIR/orca_staff_password.txt" ]]; then
+	chown root:10001 "$SECRET_DIR/orca_staff_password.txt"
+	chmod 640 "$SECRET_DIR/orca_staff_password.txt"
+fi
 # 신규 직원 비밀번호는 터미널에서 입력 (시연 계정이면 기존 지정값 입력).
 # 평문을 스크립트나 Docker 명령 인수에 저장하지 않는다.
 make_secret() {
@@ -217,9 +219,9 @@ if [[ ! -e "$HASH" ]]; then
 		log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
 	done
 
-    make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
-    unset STAFF_PASSWORD
-    WAS_SECRET_CHANGED=1
+	make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
+	unset STAFF_PASSWORD
+	WAS_SECRET_CHANGED=1
 else
 	make_secret "$HASH" ''
 fi
@@ -274,25 +276,17 @@ start_tier() {
 # DB → 실제 TCP 인증 및 6개 테이블 조회 검증 (빈 테이블도 허용).
 start_tier db 300
 STAGE=db-readiness
-# 환경변수 및 Secret은 DB 컨테이너 내부에서 해석한다.
-# shellcheck disable=SC2016
-timeout 30s docker exec -i mysql-replica sh -se <<'SH'
-MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -e "GRANT PROCESS, REPLICATION CLIENT ON *.* TO 'db_monitor'@'%';" >/dev/null
-has_hb=$(MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -Nse "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'replication_heartbeat';")
-if [ "$has_hb" = "1" ]; then
-  MYSQL_PWD="$(cat /run/secrets/mysql_root_password)" mysql -uroot --connect-timeout=5 -D "$MYSQL_DATABASE" -e "GRANT SELECT ON replication_heartbeat TO 'db_monitor'@'%';" >/dev/null
-fi
-SH
+# 권한은 mysql/init에서 최초 생성한다. 읽기 전용 복제 DB 재기동 시에는 조회만 검사한다.
 # 환경변수 및 Secret은 DB 컨테이너 내부에서 해석한다.
 # shellcheck disable=SC2016
 timeout 30s docker exec mysql-replica sh -ec '
   MYSQL_PWD="$(cat /run/secrets/web_reader_password)" mysql --protocol=TCP -h 127.0.0.1 -uweb_reader --connect-timeout=5 -D "$MYSQL_DATABASE" -N -e "SELECT 1 FROM flight LIMIT 1; SELECT 1 FROM flight_seat LIMIT 1; SELECT 1 FROM reservation LIMIT 1; SELECT 1 FROM reservation_item LIMIT 1; SELECT 1 FROM operation_log LIMIT 1; SELECT 1 FROM replication_heartbeat LIMIT 1;" >/dev/null'
 log 'DB SQL readiness OK'
 
-# WAS → 실제 로컬 DB에 접속하는 /health API가 정상이어야 WEB 실행.
+# WAS → AWS 또는 온프레미스 DB에 접속하는 /health API가 정상이어야 WEB 실행.
 start_tier was 180
 STAGE=was-readiness
-timeout 20s docker exec airorca-was python -c 'import json,urllib.request; r=json.load(urllib.request.urlopen("http://127.0.0.1:8000/health",timeout=10)); assert r.get("status")=="ok" and r.get("database")=="ok"'
+timeout 25s docker exec airorca-was python -c 'import json,urllib.request; r=json.load(urllib.request.urlopen("http://127.0.0.1:8000/health",timeout=20)); assert r.get("status")=="ok" and r.get("database")=="ok"'
 log 'WAS /health OK'
 
 # WEB → 실제 HTTP 및 Reverse Proxy 경로 확인.
@@ -306,7 +300,6 @@ ip_status=$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' 
 [[ "$ip_status" == 403 ]] || fail "IP 직접 접속 차단 실패: http://${WEB_IP}/ HTTP $ip_status (기대: 403)"
 log 'WEB HTTP / Reverse Proxy OK'
 
-
 STAGE=summary
 for tier in db was web; do dc "$tier" ps; done
 
@@ -315,19 +308,19 @@ STAGE=cleanup-examples
 
 for dir in "$DB_DIR" "$WAS_DIR"; do
 
-    # 환경변수 예시 파일 삭제
-    if [[ -f "$dir/.env.example" ]]; then
-        rm -f -- "$dir/.env.example"
-        log "Removed: $dir/.env.example"
-    fi
+	# WAS의 환경변수 예시는 재설정용으로 유지
+	if [[ "$dir" != "$WAS_DIR" && -f "$dir/.env.example" ]]; then
+		rm -f -- "$dir/.env.example"
+		log "Removed: $dir/.env.example"
+	fi
 
-    # Secrets 예시 디렉터리 삭제 (.secrets.example 및 구 secrets.example 모두 대응)
-    for sec_ex in "$dir/.secrets.example" "$dir/secrets.example"; do
-        if [[ -d "$sec_ex" ]]; then
-            rm -rf -- "$sec_ex"
-            log "Removed: $sec_ex"
-        fi
-    done
+	# Secrets 예시 디렉터리 삭제 (.secrets.example 및 구 secrets.example 모두 대응)
+	for sec_ex in "$dir/.secrets.example" "$dir/secrets.example"; do
+		if [[ -d "$sec_ex" ]]; then
+			rm -rf -- "$sec_ex"
+			log "Removed: $sec_ex"
+		fi
+	done
 
 done
 

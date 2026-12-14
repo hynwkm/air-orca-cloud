@@ -60,3 +60,14 @@ resource "aws_vpc_security_group_ingress_rule" "onprem_replication" {
   description       = "On-premises MySQL replica over site-to-site VPN"
 }
 
+# 같은 온프레미스 서버의 WAS가 평시에 RDS Proxy로 업무 조회를 수행한다.
+resource "aws_vpc_security_group_ingress_rule" "onprem_staff" {
+  for_each          = var.enable_vpn ? var.onprem_replication_cidrs : toset([])
+  security_group_id = aws_security_group.rds_proxy.id
+  cidr_ipv4         = each.value
+  ip_protocol       = "tcp"
+  from_port         = 3306
+  to_port           = 3306
+  description       = "On-premises WAS to RDS Proxy over site-to-site VPN"
+}
+

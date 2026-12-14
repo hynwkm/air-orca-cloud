@@ -4,12 +4,14 @@ resource "aws_secretsmanager_secret" "app" {
   #checkov:skip=CKV_AWS_149:Using AWS managed Secrets Manager encryption key
   #checkov:skip=CKV2_AWS_57:Automatic rotation excluded from temporary lab scope
 
-  for_each    = toset(["orca_read", "orca_write"])
+  for_each    = toset(["orca_read", "orca_write", "orca_repl", "orca_staff"])
   name_prefix = "air-orca/${each.key}-"
 }
 
 # air-orca/orca_read-XXXX 보안 암호 생성
 # air-orca/orca_write-XXXX 보안 암호 생성
+# air-orca/orca_repl-XXXX 보안 암호 생성
+# air-orca/orca_staff-XXXX 보안 암호 생성
 
 
 # 각 DB 계정의 비밀번호 임시 생성 / 영문 + 숫자 32자, 특수문자 제외
@@ -43,6 +45,30 @@ resource "aws_secretsmanager_secret_version" "app" {
   secret_string_wo_version = 1
 }
 
+# Bootstrap only: the administrator is never registered with RDS Proxy.
+resource "aws_secretsmanager_secret" "admin" {
+  #checkov:skip=CKV_AWS_149:Using AWS managed Secrets Manager encryption key, matching application secrets
+  #checkov:skip=CKV2_AWS_57:Automatic rotation excluded from temporary lab scope; bootstrap password managed by Terraform
+  name_prefix = "air-orca/bootstrap-admin-"
+}
+
+resource "aws_secretsmanager_secret_version" "admin" {
+  secret_id = aws_secretsmanager_secret.admin.id
+  secret_string_wo = jsonencode({
+    username = aws_rds_cluster.db.master_username
+    password = var.db_password
+  })
+  secret_string_wo_version = 1
+}
+
+# RDS Proxy에 접근 가능한 계정은 3개
+locals {
+  proxy_secrets = {
+    for name, secret in aws_secretsmanager_secret.app : name => secret
+    if name != "orca_repl"
+  }
+}
+
 
 
 # IAM → 역할 → 신뢰 관계 설정
@@ -70,12 +96,9 @@ resource "aws_iam_role_policy" "read_secrets" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Action = "secretsmanager:GetSecretValue"
-      Resource = [
-        aws_secretsmanager_secret.app["orca_read"].arn,
-        aws_secretsmanager_secret.app["orca_write"].arn
-      ]
+      Effect   = "Allow"
+      Action   = "secretsmanager:GetSecretValue"
+      Resource = [for secret in local.proxy_secrets : secret.arn]
     }]
   })
 }

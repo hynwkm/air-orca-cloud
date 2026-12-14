@@ -65,7 +65,7 @@ resource "aws_rds_cluster" "db" {
   master_password_wo         = var.db_password
   master_password_wo_version = 1
 
-  db_subnet_group_name    = aws_db_subnet_group.db.name
+  db_subnet_group_name    = var.db_subnet_group_name
   vpc_security_group_ids  = [var.aurora_security_group_id]
   backup_retention_period = 7
 

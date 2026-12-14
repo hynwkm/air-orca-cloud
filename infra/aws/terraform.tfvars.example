@@ -1,0 +1,7 @@
+# 사용자 지정 도메인 없이 CloudFront 기본 주소 사용
+domain_name = ""
+
+# 실행 전에 온프레미스 회선의 실제 공인 IPv4를 입력
+enable_vpn                 = true
+customer_gateway_public_ip = ""
+onprem_replication_cidrs    = ["172.16.10.100/32"]

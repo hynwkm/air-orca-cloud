@@ -1,20 +1,19 @@
 -- ============================================================
 -- AIR ORCA - Airline Reservation Database
 -- Target DB : MySQL 8.0
--- Schema    : MYSQL_DATABASE 환경변수로 선택된 DB
+-- Schema    : 연결 시 선택한 DB (Aurora: airline / Docker: MYSQL_DATABASE)
 -- Purpose   : AWS aurora MySQL
 --             -> MySQL Native Replication
 --             -> On-premises MySQL Replica
 --
--- 실행 순서:
---   01-create-users.sh
---   02-create-schema.sql
+-- 사용 경로:
+--   Aurora 초기화 Lambda 패키지에 schema.sql로 포함합니다.
+--   온프레미스 Compose는 02-create-schema.sql로 마운트합니다.
 --
 -- 주의:
---   Docker 공식 MySQL 이미지의 최초 초기화 시 실행되는 파일입니다.
---   기존 데이터 디렉터리가 초기화된 상태라면 자동 재실행되지 않습니다.
---   단독 DB 테스트용으로 자동 실행하며, 실제 AWS 연동 시에는
---   이 파일을 init/ 외부로 이동하고 Source의 일관된 스냅샷을 복원합니다.
+--   Docker에서는 최초 데이터 디렉터리 초기화 시에만 자동 실행합니다.
+--   온프레미스 단독 DB 테스트용이며, 실제 복제 구성 시에는
+--   스키마 초기화 마운트를 제거하고 Source의 일관된 스냅샷을 복원합니다.
 --   수동 실행 시 mysql --database=<DB명> 옵션으로 DB를 지정합니다.
 -- ============================================================
 

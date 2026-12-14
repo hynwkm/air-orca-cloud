@@ -1,0 +1,31 @@
+# /etc/ipsec.d/aws.conf
+
+conn aws-common
+    overlapip=yes
+    authby=secret
+    ike=aes256-sha2_256;modp2048
+    esp=aes256-sha2_256;modp2048
+    ikelifetime=8h
+    salifetime=1h
+    left=%defaultroute
+    leftid=                         # 온프레미스 공인 IPv4
+    leftsubnet=172.16.10.100/32
+    leftsourceip=172.16.10.100
+    rightsubnet=10.0.0.0/16
+    mtu=1400
+    dpddelay=30
+    dpdaction=restart
+
+conn aws-tunnel1
+    right=                          # aws 터널 1 IP
+    ipsec-interface=1
+    metric=100
+    auto=start
+    also=aws-common
+
+conn aws-tunnel2
+    right=                          # aws 터널 2 IP
+    ipsec-interface=2
+    metric=200
+    auto=start
+    also=aws-common

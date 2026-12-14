@@ -36,6 +36,12 @@ variable "db_password" {
   ephemeral   = true
 }
 
+variable "db_replication_host" {
+  description = "Replica source IPv4 as seen by Aurora over VPN; adjust if NAT is used"
+  type        = string
+  default     = "172.16.10.100"
+}
+
 # 도메인 설정
 variable "domain_name" {
   description = "웹 서비스 도메인"

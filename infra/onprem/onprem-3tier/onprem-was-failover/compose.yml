@@ -3,10 +3,14 @@ name: air-orca-onprem-was
 
 services:
   was:
-    image: airorca-was:1.0
+    image: airorca-was:failover
 
     # 컨테이너 이름
     container_name: airorca-was
+
+    # AWS 구축 전에는 빈 폴더여도 실행 가능. 비밀번호는 구축 후 추가한다.
+    volumes:
+      - ./.secrets:/run/aws-secrets:ro,z
 
     # Docker Secrets, DB조회계정 비밀번호, 직원 비번 해시 및 세션 서명 키
     secrets:
@@ -28,17 +32,17 @@ services:
     restart: always
 
     # WAS Health Check
-    # /health API를 통해 WAS 및 로컬 DB 조회 가능 여부 확인
+    # /health API를 통해 WAS 및 AWS/온프레미스 DB 조회 가능 여부 확인
     healthcheck:
       test:
         [
           "CMD",
           "python",
           "-c",
-          "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('APP_PORT', '8000') + '/health', timeout=8).close()",
+          "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('APP_PORT', '8000') + '/health', timeout=20).close()",
         ]
       interval: 30s
-      timeout: 10s
+      timeout: 25s
       retries: 3
       start_period: 30s
 

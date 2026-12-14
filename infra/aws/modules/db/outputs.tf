@@ -4,7 +4,13 @@ output "app_secret_arns" {
   value = {
     read  = aws_secretsmanager_secret.app["orca_read"].arn
     write = aws_secretsmanager_secret.app["orca_write"].arn
+    staff = aws_secretsmanager_secret.app["orca_staff"].arn
+    repl  = aws_secretsmanager_secret.app["orca_repl"].arn
   }
+}
+
+output "bootstrap_admin_secret_arn" {
+  value = aws_secretsmanager_secret.admin.arn
 }
 
 output "database_name" {
@@ -31,3 +37,4 @@ output "writer_endpoint" {
 output "reader_endpoint" {
   value = aws_rds_cluster.db.reader_endpoint
 }
+
