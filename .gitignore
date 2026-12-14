@@ -44,6 +44,10 @@ id_ed25519
 !*.example
 !*.sample
 
+
+# Allow Common Layer DTO
+!/app/layer/source/src/main/java/com/airorca/common/dto/DatabaseCredentials.java
+
 # ==================================================
 # 2. TERRAFORM
 # ==================================================

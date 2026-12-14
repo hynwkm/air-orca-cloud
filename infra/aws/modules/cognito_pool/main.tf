@@ -7,6 +7,11 @@ resource "aws_cognito_user_pool" "users" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
 
+  # 회원가입 자동 승인 Lambda 연결
+  lambda_config {
+    pre_sign_up = var.pre_sign_up_lambda_arn
+  }
+
   # 이메일 로그인 시 대소문자를 구분하지 않는다.
   username_configuration {
     case_sensitive = false
@@ -47,3 +52,11 @@ resource "aws_cognito_user_pool_domain" "login" {
   managed_login_version = 2
 }
 
+# Cognito User Pool의 Pre Sign-up Lambda 호출 허용
+resource "aws_lambda_permission" "pre_sign_up" {
+  statement_id  = "AllowCognitoPreSignUp"
+  action        = "lambda:InvokeFunction"
+  function_name = var.pre_sign_up_lambda_arn
+  principal     = "cognito-idp.amazonaws.com"
+  source_arn    = aws_cognito_user_pool.users.arn
+}
