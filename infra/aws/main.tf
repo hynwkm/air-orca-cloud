@@ -78,11 +78,11 @@ module "lambdas" {
   source = "./modules/lambda"
 
   project_name = var.project_name
-  environment  = var.environment
 
   runtime              = var.lambda_runtime
   common_layer_package = "${local.build_dir}/common-layer.zip"
-
+  # Cognito Pre Sign-up Lambda 배포 패키지
+  pre_sign_up_package       = "${local.build_dir}/pre-sign-up.jar"
   private_subnet_ids        = module.vpc.private_subnet_ids
   lambda_security_group_ids = module.vpc.lambda_security_group_ids
 
@@ -156,6 +156,7 @@ module "cognito" {
   project_name  = var.project_name
   domain_prefix = "${var.project_name}-${random_id.unique_suffix.hex}"
 
+  pre_sign_up_lambda_arn = module.lambdas.pre_sign_up_lambda_arn
   password_policy = var.environment == "prod" ? {
     minimum_length    = 8
     require_lowercase = true

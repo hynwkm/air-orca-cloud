@@ -19,3 +19,10 @@ variable "password_policy" {
     require_symbols   = bool
   })
 }
+
+
+# Cognito 회원가입 자동 승인 Lambda ARN
+variable "pre_sign_up_lambda_arn" {
+  description = "ARN of the Cognito Pre Sign-up Lambda function"
+  type        = string
+}

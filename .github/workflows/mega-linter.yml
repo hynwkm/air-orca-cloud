@@ -70,7 +70,7 @@ jobs:
             fi
 
             echo "Resolving dependencies: $pom"
-            mvn -B -f "$pom" dependency:go-offline
+            mvn -B -f "$pom" dependency:resolve
           done
 
       # MegaLinter

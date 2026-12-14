@@ -13,7 +13,7 @@ FUNCTIONS=(
 	handle_payment
 )
 
-for command_name in java mvn; do
+for command_name in java mvn javac jar; do
 	if ! command -v "$command_name" >/dev/null 2>&1; then
 		echo "ERROR: Required command not found: $command_name" >&2
 		exit 1
@@ -34,6 +34,33 @@ build_maven_project() {
 	echo
 	echo "==> Building $project"
 	mvn -f "$pom" clean install
+}
+
+build_pre_sign_up() {
+	local src_dir="$APP_DIR/pre-sign-up"
+	local class_dir="$BUILD_DIR/pre-sign-up-classes"
+	local jar_file="$BUILD_DIR/pre-sign-up.jar"
+	local source_file="$src_dir/PreSignUpHandler.java"
+
+	if [[ ! -f "$source_file" ]]; then
+		echo "ERROR: PreSignUpHandler.java not found: $source_file" >&2
+		exit 1
+	fi
+
+	echo
+	echo "==> Building pre-sign-up"
+
+	rm -rf "$class_dir"
+	mkdir -p "$class_dir"
+
+	javac --release 21 \
+		-encoding UTF-8 \
+		-d "$class_dir" \
+		"$source_file"
+
+	jar cf "$jar_file" -C "$class_dir" .
+
+	echo "    Created: $jar_file"
 }
 
 # Build the shared Lambda layer.
@@ -62,6 +89,9 @@ for project in "${FUNCTIONS[@]}"; do
 
 	echo "    Created: $OUTPUT_FILE"
 done
+
+# Build the Cognito Pre Sign-up Lambda.
+build_pre_sign_up
 
 echo
 echo "==> All deployment artifacts are ready:"
