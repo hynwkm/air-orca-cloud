@@ -7,12 +7,12 @@
 기존 운항편·좌석은 유지하고 누락분만 추가한다. 예약 데이터는 생성하지 않는다.
 스키마를 별도로 복제하거나 버전별 마이그레이션 엔진을 추가하지 않는다.
 
-| 계정         | 권한                                                                |
-|------------|-------------------------------------------------------------------|
-| orca_read  | 항공편·좌석·예약·예약 상세 SELECT                                            |
+| 계정       | 권한                                                                           |
+| ---------- | ------------------------------------------------------------------------------ |
+| orca_read  | 항공편·좌석·예약·예약 상세 SELECT                                              |
 | orca_write | 예약·예약 상세·비동기 요청 SELECT/INSERT/UPDATE, 이력 SELECT/INSERT            |
 | orca_staff | 항공편·좌석·heartbeat SELECT, 예약·예약 상세 SELECT/UPDATE, 이력 SELECT/INSERT |
-| orca_repl  | REPLICATION SLAVE, REPLICATION CLIENT ON *.*                      |
+| orca_repl  | REPLICATION SLAVE, REPLICATION CLIENT ON _._                                   |
 
 write 계정도 항공편·좌석을 조회할 수 있다. 모든 업무 계정에 DELETE·DDL·계정 관리
 권한은 부여하지 않는다. 직원 신규 예약 생성과 운항편·좌석 기준정보 수정은 제외한다.

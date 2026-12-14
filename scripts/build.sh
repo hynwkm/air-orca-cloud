@@ -96,7 +96,8 @@ build_db_init() (
     echo "==> Building db-init"
 
     tmp=$(mktemp -d "$BUILD_DIR/.db-init.XXXXXX")
-
+    # Called indirectly by the EXIT trap.
+    # shellcheck disable=SC2329
     cleanup() {
         case "$tmp" in
             "$BUILD_DIR"/.db-init.*)
