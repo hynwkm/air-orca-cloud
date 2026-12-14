@@ -78,7 +78,6 @@ module "lambdas" {
   source = "./modules/lambda"
 
   project_name = var.project_name
-  environment  = var.environment
 
   runtime              = var.lambda_runtime
   common_layer_package = "${local.build_dir}/common-layer.zip"

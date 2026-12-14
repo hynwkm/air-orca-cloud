@@ -4,12 +4,6 @@ variable "project_name" {
   type        = string
 }
 
-# Root 설정: 배포 환경
-variable "environment" {
-  description = "Deployment environment"
-  type        = string
-}
-
 # Root 설정: Lambda 실행 환경
 variable "runtime" {
   description = "Runtime of the Lambda function"
