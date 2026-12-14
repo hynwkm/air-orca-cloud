@@ -11,13 +11,7 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <div id="demo-banner" class="demo" hidden>
-      미리보기 모드 · 실제 계정, 비밀번호, 예약 데이터는 처리하지 않습니다.
-    </div>
-    <div id="sample-banner" class="demo" hidden>
-      API 연결 전 · 시험용 항공편 및 좌석을 표시합니다. 예약 확정과 결제 제출은
-      API 연결 후 가능합니다.
-    </div>
+    <div id="config-error" class="config-error" role="alert" hidden>서비스 설정을 불러오지 못했습니다. 로그인과 예약을 이용할 수 없습니다.</div>
     <div class="top">
       <div class="wrap">
         <a href="#services">고객센터</a><span class="sep"></span
@@ -256,11 +250,11 @@
                 ><span>예약번호 (선택)</span
                 ><input
                   id="booking-number"
-                  placeholder="숫자 6자리 (미입력 시 전체 조회)"
+                  placeholder="영문·숫자 6자리 (미입력 시 전체 조회)"
                   maxlength="6"
-                  inputmode="numeric"
-                  pattern="[0-9]{6}"
-                  title="숫자 6자리 예약번호를 입력하세요."
+                  autocapitalize="characters"
+                  pattern="[A-Za-z0-9]{6}"
+                  title="영문·숫자 6자리 예약번호를 입력하세요."
                   autocomplete="off" /></label
               ><button class="primary" type="submit">내 예약 조회</button>
             </form>
@@ -295,7 +289,7 @@
           <section id="flight-results" class="seat-panel" hidden>
             <h2>항공편 선택</h2>
             <p class="muted">
-              편명 · 출발/도착 시각 · 예시 운임 · 판매 가능 좌석
+              편명 · 출발/도착 시각 · 운임 · 판매 가능 좌석
             </p>
             <div id="flight-cards"></div>
             <button class="primary" id="start-seats" type="button">
@@ -341,10 +335,17 @@
                 aria-label="좌석 배치도"
               ></div>
             </div>
+            <p id="seat-summary" aria-live="polite"></p>
+            <button type="button" class="secondary-btn" id="next-leg" hidden></button>
+            <section id="passenger-section" hidden>
+              <h3>승객 정보</h3>
+              <p class="muted">각 구간에서 좌석을 선택한 순서대로 배정됩니다. 신분증이나 여권에 표시된 성과 이름을 모두 입력하세요.</p>
+              <div id="passenger-fields"></div>
+            </section>
             <div class="seat-footer">
-              <p id="seat-summary" aria-live="polite"></p>
+              <span id="passenger-hint" class="muted" role="status"></span>
               <button type="button" class="primary" id="confirm-seats">
-                결제하기
+                결제 정보 확인
               </button>
             </div>
             <div id="seat-message" class="seat-msg" role="status"></div>
@@ -516,33 +517,17 @@
         <p>실제 항공사 또는 상용 예약 서비스가 아닙니다. © Air Orca PROJECT</p>
       </div>
     </footer>
-    <dialog id="demo-dialog" class="dialog">
-      <button class="close" id="close-dialog" aria-label="닫기" type="button">
-        ×
-      </button>
-      <h2 id="dialog-title">로그인</h2>
-      <p>미리보기 전용입니다. 실제 계정 정보를 입력하지 않습니다.</p>
-      <label class="field"
-        ><span>테스트 고객</span
-        ><select id="demo-account">
-          <option value="A">고객 A</option>
-          <option value="B">고객 B</option>
-        </select></label
-      ><button class="primary" id="demo-confirm" type="button">
-        테스트 로그인
-      </button>
-    </dialog>
-    <!-- 더미 결제창: 열기와 닫기는 서버 요청이나 좌석 점유를 발생시키지 않는다. -->
     <dialog id="payment-dialog" class="dialog">
-      <button class="close" id="close-payment" aria-label="닫기" type="button">
-        ×
-      </button>
-      <h2>테스트 결제</h2>
+      <h2>승객 및 결제 정보 확인</h2>
       <p id="payment-help">실제 청구 및 카드 정보 입력 없음</p>
       <div id="payment-summary" class="payment-summary"></div>
+      <label class="payment-check">
+        <input type="checkbox" id="payment-checked" />
+        승객 이름과 구간별 좌석을 확인했습니다.
+      </label>
       <div class="payment-actions">
-        <button type="button" class="primary" data-pay="APPROVE">
-          결제 진행
+        <button type="button" class="primary" data-pay="APPROVE" disabled>
+          결제하기
         </button>
       </div>
     </dialog>
@@ -565,7 +550,6 @@
       </button>
     </dialog>
 
-    <script src="./config.js" defer></script>
     <script src="./main.js" defer></script>
   </body>
 </html>

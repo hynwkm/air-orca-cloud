@@ -6,7 +6,15 @@
   --bg: #f4f7fa;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
+  margin: 0;
+  font-family: system-ui, "Malgun Gothic", sans-serif;
   color: #17334b;
   background: white;
   line-height: 1.5;
@@ -41,7 +49,7 @@ button {
 }
 
 button:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: .6;
 }
 
@@ -176,6 +184,9 @@ table {
 }
 
 .hero {
+  position: relative;
+  overflow: hidden;
+  background: #096d96;
   color: white;
   min-height: 365px;
 }
@@ -183,6 +194,7 @@ table {
 .hero .wrap {
   position: relative;
   padding-top: 52px;
+  padding-bottom: 88px;
   z-index: 1;
 }
 
@@ -200,11 +212,39 @@ table {
 
 .hero-art {
   position: absolute;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, black 45%);
   right: 0;
   top: 0;
   height: 100%;
   width: 65%;
   opacity: .96;
+}
+
+@media (width <= 800px) {
+  .top .wrap,
+  .header,
+  .nav {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+
+  .top .wrap {
+    height: auto;
+    min-height: 42px;
+  }
+
+  .header {
+    padding-bottom: 12px;
+  }
+
+  .hero-art {
+    opacity: .25;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
 }
 
 .eyebrow {
@@ -484,6 +524,8 @@ table {
 }
 
 .services {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   border: 1px solid var(--line);
   border-radius: 13px;
   overflow: hidden;
@@ -550,4 +592,451 @@ table {
   border-radius: 20px;
   padding: 5px 12px;
   white-space: nowrap;
+}
+
+.config-error,
+.footer {
+  padding: 12px 20px;
+  background: var(--navy);
+  color: white;
+  font-size: 13px;
+  text-align: center;
+}
+
+.lookup,
+.seat-footer,
+.seat-legend,
+.seat-leg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.lookup {
+  align-items: end;
+}
+
+.lookup .field {
+  flex: 1 1 220px;
+}
+
+.seat-footer {
+  justify-content: space-between;
+}
+
+#passenger-section {
+  border-top: 1px solid var(--line);
+  margin: 18px 0;
+}
+
+#passenger-fields fieldset,
+.pay-person,
+.pay-leg {
+  min-width: 0;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+#passenger-fields fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+}
+
+#passenger-fields legend,
+.pay-person span {
+  font-size: 14px;
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.pay-person,
+.pay-total,
+.payment-actions,
+.payment-check {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pay-person {
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+
+.pay-leg h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.pay-leg dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.pay-leg dt {
+  color: var(--muted);
+}
+
+.pay-leg dd {
+  margin: 0;
+  text-align: right;
+}
+
+.pay-total {
+  padding: 12px 0;
+  font-size: 18px;
+  color: var(--blue);
+}
+
+.payment-check {
+  flex-wrap: nowrap;
+  justify-content: start;
+  margin: 8px 0 18px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.payment-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+
+.payment-actions button {
+  flex: 1 0 auto;
+  min-height: 50px;
+}
+
+.receipt-id {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.receipt-actions,
+.reservation-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.reservation-card summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.reservation-card p,
+.receipt p {
+  white-space: pre-line;
+}
+
+.cancel-booking {
+  color: #a12e2e;
+  border-color: #e4b8b8;
+}
+
+.fields:has(#return-field[hidden]) {
+  grid-template-columns: 1.2fr auto 1.2fr 1.1fr .75fr auto;
+}
+
+.muted,
+.route-hint,
+.seat-note,
+.seat-legend,
+.dialog p,
+.details small {
+  color: #526779;
+  font-size: 13px;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+
+.seat-panel,
+.reservation-card {
+  border-top: 1px solid var(--line);
+  padding: 24px 28px;
+}
+
+.seat-panel h2,
+.dialog h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+
+.seat-panel h3 {
+  margin: 24px 0 10px;
+  font-size: 17px;
+}
+
+.flight-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+
+.flight-card:has(:checked) {
+  border-color: var(--blue);
+  background: #eff9ff;
+}
+
+.details small {
+  display: block;
+}
+
+.flight-card>strong,
+#layout-meta {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.secondary-btn,
+.seat-leg button,
+.cancel-booking {
+  border: 1px solid #b6d2e2;
+  border-radius: 8px;
+  background: white;
+  color: var(--blue);
+  padding: 9px 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cancel-booking:enabled:hover {
+  background: #fff0f0;
+}
+
+.secondary-btn:hover,
+.seat-leg button[aria-selected="true"] {
+  color: white;
+  background: var(--blue);
+}
+
+#flight-cards .secondary-btn {
+  display: block;
+  margin: 6px 0 18px auto;
+}
+
+.dialog {
+  width: min(480px, 94vw);
+  max-width: none;
+  max-height: 92dvh;
+  margin: auto;
+  padding: clamp(14px, 4vw, 26px);
+  border: 0;
+  border-radius: 18px;
+  color: var(--navy);
+  box-shadow: 0 20px 70px #08253c40;
+}
+
+.dialog::backdrop {
+  background: #061e34a8;
+}
+
+.close {
+  float: right;
+  background: var(--bg);
+  border: 0;
+  border-radius: 50%;
+  color: var(--navy);
+  width: 34px;
+  height: 34px;
+  font-size: 22px;
+}
+
+#close-layout-bottom {
+  width: 100%;
+}
+
+.seat-scroll {
+  overflow: auto;
+  max-height: 50dvh;
+  overscroll-behavior: contain;
+  margin: 14px 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.seat-map {
+  width: min(100%, 386px);
+  min-width: 246px;
+  padding: 0 6px 18px;
+  margin: auto;
+}
+
+.seat-map::before {
+  content: "▲  기체 앞쪽";
+  display: block;
+  padding: 12px 0;
+  color: #536a7e;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* 행 번호를 가운데 통로에 두고 좌우에 세 좌석씩 배치 */
+.seat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) .85fr repeat(3, 1fr);
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 7px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-number {
+  grid-area: 1 / 4;
+  color: #586e80;
+}
+
+.seat-row> :nth-child(5) {
+  display: none;
+}
+
+.seat,
+.layout-seat {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  padding: 0;
+  font-weight: 650;
+  border-radius: 9px 9px 5px 5px;
+  box-shadow: inset 0 -3px #12365312;
+}
+
+.seat,
+.layout-seat,
+.seat-legend span::before {
+  background: #e2f4ff;
+  color: #075582;
+  border: 1px solid #83bddf;
+}
+
+.seat-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border-radius: 4px;
+}
+
+.seat[aria-pressed="true"],
+.seat-legend .selected::before {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+
+.seat:disabled,
+.seat-legend span:last-child::before {
+  background: #dfe5ea;
+  border-color: #cad4dc;
+  color: #596875;
+  opacity: 1;
+}
+
+.seat:enabled:hover {
+  outline: 2px solid var(--blue);
+}
+
+@media (width <= 1100px) {
+  .fields,
+  .fields:has(#return-field[hidden]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fields .swap {
+    justify-self: center;
+  }
+}
+
+@media (width <= 800px) {
+  .wrap {
+    padding-inline: 14px;
+  }
+
+  .pane,
+  .seat-panel {
+    padding: 18px 12px;
+  }
+
+  .fields,
+  .fields:has(#return-field[hidden]) {
+    grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+    gap: 12px 4px;
+  }
+
+  .fields .swap {
+    width: 34px;
+    height: 34px;
+    margin-bottom: 8px;
+  }
+
+  .fields .field:nth-child(4),
+  .fields .field:nth-child(6) {
+    grid-column: 1;
+  }
+
+  .field input,
+  .field select,
+  .primary {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+
+  #return-field,
+  .fields .primary {
+    grid-column: 3;
+  }
+
+  .lookup .primary,
+  .seat-footer .primary {
+    width: 100%;
+  }
+
+  .subrow,
+  .member {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .destinations,
+  .route-list {
+    grid-template-columns: 1fr;
+  }
+
+  .flight-card {
+    grid-template-columns: auto 1fr;
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .flight-card>strong {
+    grid-column: 2;
+  }
+
+  .tab {
+    font-size: 14px;
+    padding-inline: 3px;
+  }
 }
