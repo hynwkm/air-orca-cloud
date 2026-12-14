@@ -6,7 +6,9 @@
   --bg: #f4f7fa;
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -220,6 +222,7 @@ table {
 }
 
 @media (max-width: 800px) {
+
   .top .wrap,
   .header,
   .nav {
@@ -592,7 +595,8 @@ table {
   white-space: nowrap;
 }
 
-.demo, .footer {
+.demo,
+.footer {
   padding: 12px 20px;
   background: var(--navy);
   color: white;
@@ -600,22 +604,36 @@ table {
   text-align: center;
 }
 
-.lookup, .seat-footer, .seat-legend, .seat-leg {
+.lookup,
+.seat-footer,
+.seat-legend,
+.seat-leg {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
-.lookup { align-items: end; }
-.lookup .field { flex: 1 1 220px; }
-.seat-footer { justify-content: space-between; }
+.lookup {
+  align-items: end;
+}
+
+.lookup .field {
+  flex: 1 1 220px;
+}
+
+.seat-footer {
+  justify-content: space-between;
+}
+
 #passenger-section {
   border-top: 1px solid var(--line);
   margin: 18px 0;
 }
 
-#passenger-fields fieldset, .pay-person, .pay-leg {
+#passenger-fields fieldset,
+.pay-person,
+.pay-leg {
   min-width: 0;
   margin: 12px 0;
   padding: 14px;
@@ -629,13 +647,17 @@ table {
   gap: 12px;
 }
 
-#passenger-fields legend, .pay-person span {
+#passenger-fields legend,
+.pay-person span {
   font-size: 14px;
   color: var(--blue);
   font-weight: 600;
 }
 
-.pay-person, .pay-total, .payment-actions, .payment-check {
+.pay-person,
+.pay-total,
+.payment-actions,
+.payment-check {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -643,8 +665,16 @@ table {
   gap: 8px;
 }
 
-.pay-person { background: var(--bg); overflow-wrap: anywhere; }
-.pay-leg h3 { margin: 0 0 8px; font-size: 16px; }
+.pay-person {
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+
+.pay-leg h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
 .pay-leg dl {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -652,9 +682,22 @@ table {
   gap: 4px 10px;
   font-size: 14px;
 }
-.pay-leg dt { color: var(--muted); }
-.pay-leg dd { margin: 0; text-align: right; }
-.pay-total { padding: 12px 0; font-size: 18px; color: var(--blue); }
+
+.pay-leg dt {
+  color: var(--muted);
+}
+
+.pay-leg dd {
+  margin: 0;
+  text-align: right;
+}
+
+.pay-total {
+  padding: 12px 0;
+  font-size: 18px;
+  color: var(--blue);
+}
+
 .payment-check {
   flex-wrap: nowrap;
   justify-content: start;
@@ -662,43 +705,81 @@ table {
   font-size: 14px;
   cursor: pointer;
 }
-.payment-check input { width: 18px; height: 18px; accent-color: var(--blue); }
-.payment-actions button { flex: 1 0 auto; min-height: 50px; }
+
+.payment-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+
+.payment-actions button {
+  flex: 1 0 auto;
+  min-height: 50px;
+}
 
 .receipt-id {
   font-size: 24px;
   font-weight: 700;
   letter-spacing: .12em;
 }
-.receipt-actions, .reservation-tools {
+
+.receipt-actions,
+.reservation-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 14px;
 }
-.reservation-card summary { cursor: pointer; font-weight: 700; }
-.reservation-card p, .receipt p { white-space: pre-line; }
-.cancel-booking { color: #a12e2e; border-color: #e4b8b8; }
-.cancel-booking:enabled:hover { background: #fff0f0; }
+
+.reservation-card summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.reservation-card p,
+.receipt p {
+  white-space: pre-line;
+}
+
+.cancel-booking {
+  color: #a12e2e;
+  border-color: #e4b8b8;
+}
+
 .fields:has(#return-field[hidden]) {
   grid-template-columns: 1.2fr auto 1.2fr 1.1fr .75fr auto;
 }
 
-.muted, .route-hint, .seat-note, .seat-legend, .dialog p, .details small {
+.muted,
+.route-hint,
+.seat-note,
+.seat-legend,
+.dialog p,
+.details small {
   color: #526779;
   font-size: 13px;
   line-height: 1.65;
   word-break: keep-all;
 }
 
-.seat-panel, .reservation-card {
+.seat-panel,
+.reservation-card {
   border-top: 1px solid var(--line);
   padding: 24px 28px;
 }
 
-.seat-panel h2, .dialog h2 { margin: 0 0 10px; font-size: 21px; }
-.seat-panel h3 { margin: 24px 0 10px; font-size: 17px; }
+.seat-panel h2,
+.dialog h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+
+.seat-panel h3 {
+  margin: 24px 0 10px;
+  font-size: 17px;
+}
+
 .flight-card {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -711,10 +792,24 @@ table {
   accent-color: var(--blue);
 }
 
-.flight-card:has(:checked) { border-color: var(--blue); background: #eff9ff; }
-.details small { display: block; }
-.flight-card > strong, #layout-meta { color: var(--blue); font-weight: 700; }
-.secondary-btn, .seat-leg button, .cancel-booking {
+.flight-card:has(:checked) {
+  border-color: var(--blue);
+  background: #eff9ff;
+}
+
+.details small {
+  display: block;
+}
+
+.flight-card>strong,
+#layout-meta {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.secondary-btn,
+.seat-leg button,
+.cancel-booking {
   border: 1px solid #b6d2e2;
   border-radius: 8px;
   background: white;
@@ -724,10 +819,19 @@ table {
   font-weight: 600;
 }
 
-#flight-cards .secondary-btn { display: block; margin: 6px 0 18px auto; }
-.secondary-btn:hover, .seat-leg button[aria-selected="true"] {
+.cancel-booking:enabled:hover {
+  background: #fff0f0;
+}
+
+.secondary-btn:hover,
+.seat-leg button[aria-selected="true"] {
   color: white;
   background: var(--blue);
+}
+
+#flight-cards .secondary-btn {
+  display: block;
+  margin: 6px 0 18px auto;
 }
 
 .dialog {
@@ -742,7 +846,10 @@ table {
   box-shadow: 0 20px 70px #08253c40;
 }
 
-.dialog::backdrop { background: #061e34a8; }
+.dialog::backdrop {
+  background: #061e34a8;
+}
+
 .close {
   float: right;
   background: var(--bg);
@@ -754,7 +861,10 @@ table {
   font-size: 22px;
 }
 
-#close-layout-bottom { width: 100%; }
+#close-layout-bottom {
+  width: 100%;
+}
+
 .seat-scroll {
   overflow: auto;
   max-height: 50dvh;
@@ -793,9 +903,17 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
-.row-number { grid-area: 1 / 4; color: #586e80; }
-.seat-row > :nth-child(5) { display: none; }
-.seat, .layout-seat {
+.row-number {
+  grid-area: 1 / 4;
+  color: #586e80;
+}
+
+.seat-row> :nth-child(5) {
+  display: none;
+}
+
+.seat,
+.layout-seat {
   display: grid;
   place-items: center;
   height: 40px;
@@ -805,7 +923,9 @@ table {
   box-shadow: inset 0 -3px #12365312;
 }
 
-.seat, .layout-seat, .seat-legend span::before {
+.seat,
+.layout-seat,
+.seat-legend span::before {
   background: #e2f4ff;
   color: #075582;
   border: 1px solid #83bddf;
@@ -821,42 +941,104 @@ table {
   border-radius: 4px;
 }
 
-.seat:enabled:hover { outline: 2px solid var(--blue); }
-.seat[aria-pressed="true"], .seat-legend .selected::before {
+.seat[aria-pressed="true"],
+.seat-legend .selected::before {
   background: var(--blue);
   border-color: var(--blue);
   color: white;
 }
 
-.seat:disabled, .seat-legend span:last-child::before {
+.seat:disabled,
+.seat-legend span:last-child::before {
   background: #dfe5ea;
   border-color: #cad4dc;
   color: #596875;
   opacity: 1;
 }
 
+.seat:enabled:hover {
+  outline: 2px solid var(--blue);
+}
+
 @media (max-width: 1100px) {
-  .fields, .fields:has(#return-field[hidden]) {
+
+  .fields,
+  .fields:has(#return-field[hidden]) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .fields .swap { justify-self: center; }
+
+  .fields .swap {
+    justify-self: center;
+  }
 }
 
 @media (max-width: 800px) {
-  .wrap { padding-inline: 14px; }
-  .pane, .seat-panel { padding: 18px 12px; }
-  .fields, .fields:has(#return-field[hidden]) {
+  .wrap {
+    padding-inline: 14px;
+  }
+
+  .pane,
+  .seat-panel {
+    padding: 18px 12px;
+  }
+
+  .fields,
+  .fields:has(#return-field[hidden]) {
     grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
     gap: 12px 4px;
   }
-  .fields .swap { width: 34px; height: 34px; margin-bottom: 8px; }
-  .fields .field:nth-child(4), .fields .field:nth-child(6) { grid-column: 1; }
-  #return-field, .fields .primary { grid-column: 3; }
-  .field input, .field select, .primary { padding-inline: 5px; font-size: 13px; }
-  .lookup .primary, .seat-footer .primary { width: 100%; }
-  .subrow, .member { align-items: start; flex-direction: column; }
-  .destinations, .route-list { grid-template-columns: 1fr; }
-  .flight-card { grid-template-columns: auto 1fr; padding: 12px; gap: 8px; }
-  .flight-card > strong { grid-column: 2; }
-  .tab { font-size: 14px; padding-inline: 3px; }
+
+  .fields .swap {
+    width: 34px;
+    height: 34px;
+    margin-bottom: 8px;
+  }
+
+  .fields .field:nth-child(4),
+  .fields .field:nth-child(6) {
+    grid-column: 1;
+  }
+
+  .field input,
+  .field select,
+  .primary {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+
+  #return-field,
+  .fields .primary {
+    grid-column: 3;
+  }
+
+  .lookup .primary,
+  .seat-footer .primary {
+    width: 100%;
+  }
+
+  .subrow,
+  .member {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .destinations,
+  .route-list {
+    grid-template-columns: 1fr;
+  }
+
+  .flight-card {
+    grid-template-columns: auto 1fr;
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .flight-card>strong {
+    grid-column: 2;
+  }
+
+  .tab {
+    font-size: 14px;
+    padding-inline: 3px;
+  }
 }
