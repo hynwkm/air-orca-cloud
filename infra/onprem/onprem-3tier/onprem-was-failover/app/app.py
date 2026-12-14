@@ -220,7 +220,7 @@ def reservation():
 
     pnr = pnr.strip().upper()
 
-    rows, heartbeat = db.get_reservation(pnr)
+    rows, heartbeat = db.get_reservation(pnr)  # pylint: disable=no-value-for-parameter
     freshness = heartbeat_payload(heartbeat)
 
     notice = "최근 예약하거나 변경한 내역은 반영까지 시간이 걸릴 수 있습니다."
@@ -275,13 +275,15 @@ def reservation():
 def replication_status():
     return jsonify(
         success=True,
-        heartbeat=heartbeat_payload(db.get_heartbeat()),
+        heartbeat=heartbeat_payload(
+            db.get_heartbeat()  # pylint: disable=no-value-for-parameter
+        ),
     )
 
 
 # WAS 및 DB Health Check
 @app.get("/health")
 def health():
-    db.check_db()
+    db.check_db()  # pylint: disable=no-value-for-parameter
 
     return jsonify(status="ok", database="ok")

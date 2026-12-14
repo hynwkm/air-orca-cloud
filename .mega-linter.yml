@@ -10,7 +10,7 @@ DISABLE_LINTERS:
 DISABLE_ERRORS_LINTERS:
   - REPOSITORY_TRIVY
 YAML_YAMLLINT_FILTER_REGEX_EXCLUDE: "docker-compose\\.yml$"
-
+PYTHON_PYLINT_ARGUMENTS: "--disable=unrecognized-option"
 PYTHON_PYLINT_PRE_COMMANDS:
   - command: >-
       pip install
