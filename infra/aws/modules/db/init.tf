@@ -3,7 +3,7 @@ locals {
   db_init_repo_root = abspath("${path.module}/../../../..")
   db_init_source_hash = sha256(join("", concat(
     [
-      filesha256("${local.db_init_repo_root}/build.sh"),
+      filesha256("${local.db_init_repo_root}/scripts/build.sh"),
       filesha256("${local.db_init_repo_root}/app/db-init/handler.py"),
       filesha256("${local.db_init_repo_root}/schema.sql"),
       filesha256("${local.db_init_repo_root}/seed.sql")
