@@ -8,8 +8,14 @@ locals {
 
   # Cognito 설정을 포함한 프론트엔드 런타임 설정
   frontend_config = jsonencode({
-    cognito_domain = module.cognito.domain_url
-    client_id      = module.cognito_client.client_id
-    issuer         = module.cognito.issuer
+    domain     = module.cognito.domain_url
+    clientId   = module.cognito_client.client_id
+    issuer     = module.cognito.issuer
+    demo       = false
+    apiEnabled = true
+    callbacks = compact([
+      var.domain_name != "" ? "https://${var.domain_name}/" : "",
+      "https://${module.cloudfront.domain_name}/"
+    ])
   })
 }

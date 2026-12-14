@@ -11,13 +11,7 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <div id="demo-banner" class="demo" hidden>
-      로컬 테스트 · 실제 결제 없이 예약 내역이 이 브라우저에만 저장됩니다. 테스트용 이름을 입력하세요.
-    </div>
-    <div id="sample-banner" class="demo" hidden>
-      API 연결 전 · 시험용 항공편 및 좌석을 표시합니다. 예약 확정과 결제 제출은
-      API 연결 후 가능합니다.
-    </div>
+    <div id="config-error" class="config-error" role="alert" hidden>서비스 설정을 불러오지 못했습니다. 로그인과 예약을 이용할 수 없습니다.</div>
     <div class="top">
       <div class="wrap">
         <a href="#services">고객센터</a><span class="sep"></span
@@ -256,11 +250,11 @@
                 ><span>예약번호 (선택)</span
                 ><input
                   id="booking-number"
-                  placeholder="숫자 6자리 (미입력 시 전체 조회)"
+                  placeholder="영문·숫자 6자리 (미입력 시 전체 조회)"
                   maxlength="6"
-                  inputmode="numeric"
-                  pattern="[0-9]{6}"
-                  title="숫자 6자리 예약번호를 입력하세요."
+                  autocapitalize="characters"
+                  pattern="[A-Za-z0-9]{6}"
+                  title="영문·숫자 6자리 예약번호를 입력하세요."
                   autocomplete="off" /></label
               ><button class="primary" type="submit">내 예약 조회</button>
             </form>
@@ -295,7 +289,7 @@
           <section id="flight-results" class="seat-panel" hidden>
             <h2>항공편 선택</h2>
             <p class="muted">
-              편명 · 출발/도착 시각 · 예시 운임 · 판매 가능 좌석
+              편명 · 출발/도착 시각 · 운임 · 판매 가능 좌석
             </p>
             <div id="flight-cards"></div>
             <button class="primary" id="start-seats" type="button">
@@ -523,23 +517,6 @@
         <p>실제 항공사 또는 상용 예약 서비스가 아닙니다. © Air Orca PROJECT</p>
       </div>
     </footer>
-    <dialog id="demo-dialog" class="dialog">
-      <button class="close" id="close-dialog" aria-label="닫기" type="button">
-        ×
-      </button>
-      <h2 id="dialog-title">로그인</h2>
-      <p>미리보기 전용입니다. 실제 계정 정보를 입력하지 않습니다.</p>
-      <label class="field"
-        ><span>테스트 고객</span
-        ><select id="demo-account">
-          <option value="A">고객 A</option>
-          <option value="B">고객 B</option>
-        </select></label
-      ><button class="primary" id="demo-confirm" type="button">
-        테스트 로그인
-      </button>
-    </dialog>
-    <!-- 더미 결제창: 열기와 닫기는 서버 요청이나 좌석 점유를 발생시키지 않는다. -->
     <dialog id="payment-dialog" class="dialog">
       <h2>승객 및 결제 정보 확인</h2>
       <p id="payment-help">실제 청구 및 카드 정보 입력 없음</p>
@@ -573,7 +550,6 @@
       </button>
     </dialog>
 
-    <script src="./config.js" defer></script>
     <script src="./main.js" defer></script>
   </body>
 </html>

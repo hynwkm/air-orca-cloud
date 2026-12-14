@@ -1,17 +1,28 @@
 /* eslint-env browser */
 "use strict";
-const localPreview = !window.AIR_ORCA_CONFIG &&
-  (location.protocol === "file:" ||
-    ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
-const CONFIG = window.AIR_ORCA_CONFIG ?? {
-  demo: localPreview,
-  apiEnabled: false,
-  callbacks: [],
-};
-const DEMO = CONFIG.demo;
-// API가 연결되기 전에는 시험용 항공편과 좌석 배치만 제공한다. 인증은 배포 환경에서 Cognito를 그대로 사용한다.
-const SAMPLE_DATA = DEMO || !CONFIG.apiEnabled;
-const REDIRECT_URI = location.origin + "/";
+const REDIRECT_URI = new URL("/", location.href).href;
+let CONFIG;
+
+async function loadConfig() {
+  const response = await fetch("./config.json", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw Error("config.json HTTP " + response.status);
+  const config = await response.json();
+  if (
+    ![config.domain, config.clientId, config.issuer].every(
+      (value) => typeof value === "string" && value.trim(),
+    ) ||
+    !Array.isArray(config.callbacks) ||
+    !config.callbacks.includes(REDIRECT_URI) ||
+    config.demo === true ||
+    config.apiEnabled !== true
+  ) {
+    throw Error("config.json의 인증 정보와 API 설정을 확인하세요.");
+  }
+  return config;
+}
 const TX = "whale.oauth.tx.v2",
   SESSION = "whale.oauth.session.v2";
 const $ = (id) => document.getElementById(id);
@@ -140,14 +151,8 @@ function result(text, error = false) {
   el.textContent = text;
   el.classList.toggle("error", error);
 }
-function apiNotice() {
-  return CONFIG.apiEnabled
-    ? "실시간 운항편은 항공권 예매에서 조회하세요."
-    : "백엔드 API가 아직 연동되지 않았습니다.";
-}
 // 검색 결과, 편별 좌석, 결제 요청을 분리한다. 실제 배포에서는 서버의 응답만 신뢰한다.
 const DRAFT = "whale.search.draft.v3",
-  DEMODB = "whale.demo.db.v4",
   ATTEMPT = "whale.payment.attempt.v3";
 let seatState = null,
   searchState = null,
@@ -156,7 +161,6 @@ let seatState = null,
   pendingAttempt = null;
 const money = (n) => Number(n).toLocaleString("ko-KR") + "원";
 const active = () => !!identity && identity.exp * 1000 > Date.now();
-const canViewSeats = () => active() || (!DEMO && !CONFIG.apiEnabled);
 function hideSeats() {
   searchEpoch++;
   searchState = null;
@@ -179,65 +183,8 @@ function seatCodes(r) {
     (_, i) => String(Math.floor(i / 6) + 1) + "ABCDEF"[i % 6],
   );
 }
-function readDB() {
-  if (!DEMO) return { booked: {}, requests: {}, reservations: [] };
-  return JSON.parse(
-    localStorage.getItem(DEMODB) ||
-      '{"booked":{},"requests":{},"reservations":[]}',
-  );
-}
-function demoFlights(q) {
-  const r = findRoute(q.from, q.to);
-  if (!r) return [];
-  const db = readDB();
-  const pair = r.to;
-  const sample =
-    pair === "CJU"
-      ? [2, 186, 59000, "101"]
-      : pair === "NRT"
-        ? [2, 158, 119000, "201"]
-        : [3, 186, 109000, "301"];
-  const reverse = q.from !== r.from;
-  const number = "WA" + (Number(sample[3]) + (reverse ? 1 : 0));
-  const id = q.date + "-" + number + "-" + q.from + "-" + q.to;
-  const extra = (db.booked[id] || []).length;
-  return [
-    {
-      id,
-      number,
-      from: q.from,
-      to: q.to,
-      date: q.date,
-      departure: "09:00",
-      arrival: pair === "CJU" ? "10:10" : pair === "NRT" ? "11:30" : "10:50",
-      model: r.model,
-      capacity: r.seats,
-      available: Math.max(0, r.seats - sample[0] - sample[1] - extra),
-      fare: sample[2],
-      blocked: sample[0],
-      confirmed: sample[1],
-    },
-  ];
-}
-function demoSeats(f) {
-  const codes = seatCodes({ seats: f.capacity });
-  const booked = readDB().booked[f.id] || [];
-  return codes.map((code, i) => ({
-    code,
-    status:
-      i < f.blocked
-        ? "BLOCKED"
-        : i < f.blocked + f.confirmed || booked.includes(code)
-          ? "BOOKED"
-          : "AVAILABLE",
-  }));
-}
-// 결제 및 예약 조회의 API 계약은 백엔드 담당자와 통합해야 한다. 서버가 확정한 예약번호만 표시한다.
 async function api(path, method = "GET", body, auth = false) {
-  if (!CONFIG.apiEnabled)
-    throw Error(
-      "백엔드 API가 아직 연결되지 않았습니다. 미리보기 파일에서 시험할 수 있습니다.",
-    );
+  if (!CONFIG) throw Error("서비스 설정을 확인하세요.");
   const headers = { Accept: "application/json" };
   if (auth) {
     if (!active()) throw Error("로그인이 필요합니다.");
@@ -258,30 +205,16 @@ async function api(path, method = "GET", body, auth = false) {
   return { status: res.status, data: await res.json() };
 }
 async function flights(q) {
-  return SAMPLE_DATA
-    ? demoFlights(q)
-    : (
-        await api(
-          "/flights?" +
-            new URLSearchParams({
-              origin_code: q.from,
-              destination_code: q.to,
-              departure_date: q.date,
-            }),
-        )
-      ).data.flights;
+  const params = new URLSearchParams({
+    origin_code: q.from,
+    destination_code: q.to,
+    departure_date: q.date,
+  });
+  return (await api("/flights?" + params)).data.flights;
 }
 async function seats(f) {
-  return SAMPLE_DATA
-    ? demoSeats(f)
-    : (
-        await api(
-          "/flights/" + encodeURIComponent(f.id) + "/seats",
-          "GET",
-          undefined,
-          true,
-        )
-      ).data.seats;
+  const path = "/flights/" + encodeURIComponent(f.id) + "/seats";
+  return (await api(path, "GET", undefined, true)).data.seats;
 }
 function getQuery() {
   return {
@@ -324,11 +257,7 @@ async function search(q) {
       picks: groups.map((g) => g.find((f) => f.available >= q.count) || null),
     };
     renderFlights();
-    result(
-      SAMPLE_DATA
-        ? "테스트 운항편 및 예시 재고입니다."
-        : "운항편 조회 결과입니다.",
-    );
+    result("운항편 조회 결과입니다.");
     $("flight-results").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) {
     if (epoch === searchEpoch) result(e.message, true);
@@ -405,7 +334,7 @@ function updateStart() {
   const ok = searchState.picks.every(Boolean);
   $("start-seats").disabled = !ok;
   $("start-hint").textContent = ok
-    ? canViewSeats()
+    ? active()
       ? "항공편을 확인한 뒤 좌석을 선택하세요."
       : "좌석 선택 시 로그인합니다. 로그인 후 예약창으로 돌아옵니다."
     : "매진 또는 잔여석 부족입니다. 좌석 배치 보기로 기종별 좌석을 확인할 수 있습니다.";
@@ -416,7 +345,7 @@ $("flight-form").onsubmit = (e) => {
 };
 $("start-seats").onclick = async () => {
   if (!searchState || paymentBusy || !searchState.picks.every(Boolean)) return;
-  if (!canViewSeats()) {
+  if (!active()) {
     sessionStorage.setItem(
       DRAFT,
       JSON.stringify({
@@ -467,12 +396,12 @@ async function resumeDraft() {
 }
 async function beginSeats() {
   const st = searchState;
-  if (!st || !canViewSeats() || !st.picks.every(Boolean)) return;
+  if (!st || !active() || !st.picks.every(Boolean)) return;
   const epoch = searchEpoch;
   $("start-seats").disabled = true;
   try {
     const maps = await Promise.all(st.picks.map(seats));
-    if (epoch !== searchEpoch || !canViewSeats()) return;
+    if (epoch !== searchEpoch || !active()) return;
     if (
       maps.some(
         (m) => m.filter((x) => x.status === "AVAILABLE").length < st.q.count,
@@ -544,10 +473,7 @@ function renderSeats() {
   const f = st.flights[st.leg],
     selected = st.selected[st.leg],
     map = $("seat-map");
-  $("seat-message").textContent =
-    !DEMO && !CONFIG.apiEnabled
-      ? "시험 좌석입니다. API 연결 전에는 실제 예약을 확정할 수 없습니다."
-      : "";
+  $("seat-message").textContent = "";
   $("seat-meta").textContent =
     "노선 " +
     airportLabel(f.from) +
@@ -782,25 +708,21 @@ function renderPaymentSummary(legs, passengers) {
 }
 let review = null;
 $("confirm-seats").onclick = () => {
-  if (!canViewSeats() || !readyToPay(seatState)) return;
+  if (!active() || !readyToPay(seatState)) return;
   const legs = itinerary(seatState);
   const passengers = seatState.people.map(({ passengerRef, family, given }) => ({
     passengerRef, familyName: family.value.trim(), givenName: given.value.trim(),
   }));
   review = { st: seatState, legs, passengers };
   renderPaymentSummary(legs, passengers);
-  $("payment-help").textContent = DEMO
-    ? "테스트 결제입니다. 실제 청구 없이 이 브라우저의 내 예약에 저장됩니다."
-    : !CONFIG.apiEnabled
-      ? "API 미연결 상태입니다. 결제 내용만 확인할 수 있으며 실제 접수 및 예약 확정은 불가능합니다."
-      : "실제 청구 및 카드 정보 입력 없음 · 좌석은 서버 확정 시 예약됩니다.";
+  $("payment-help").textContent = "실제 청구 및 카드 정보 입력 없음 · 좌석은 서버 확정 시 예약됩니다.";
   $("payment-checked").checked = false;
   updatePaymentButton();
   $("payment-dialog").showModal();
 };
 function updatePaymentButton() {
   for (const b of document.querySelectorAll("[data-pay]"))
-    b.disabled = !$("payment-checked").checked || (!DEMO && !CONFIG.apiEnabled) || !active();
+    b.disabled = !$("payment-checked").checked || !active();
 }
 $("payment-checked").onchange = updatePaymentButton;
 $("payment-dialog").onclose = () => {
@@ -813,9 +735,7 @@ function showReceipt(number, legs) {
   el.replaceChildren();
   el.classList.add("receipt");
   const h = document.createElement("h3");
-  h.textContent = DEMO
-    ? "테스트 예약이 확정되었습니다"
-    : "예약이 확정되었습니다";
+  h.textContent = "예약이 확정되었습니다";
   const n = document.createElement("div");
   n.className = "receipt-id";
   n.textContent = String(number);
@@ -832,7 +752,7 @@ function showReceipt(number, legs) {
   view.className = "primary";
   view.textContent = "내 예약 확인";
   view.onclick = () => {
-    tab("lookup", /^[0-9]{6}$/.test(String(number)) ? String(number) : "");
+    tab("lookup", /^[A-Z0-9]{6}$/.test(String(number)) ? String(number) : "");
     $("booking").scrollIntoView({ behavior: "smooth" });
   };
   const next = document.createElement("button");
@@ -845,13 +765,6 @@ function showReceipt(number, legs) {
   };
   actions.append(view, next);
   el.append(h, n, p, total, actions);
-  if (!/^[0-9]{6}$/.test(String(number))) {
-    const note = document.createElement("p");
-    note.className = "muted";
-    note.textContent =
-      "서버에서 발급한 기존 형식의 예약번호입니다. 내 예약에서 전체 조회를 이용하세요.";
-    el.append(note);
-  }
   el.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 function payStatus(message, error = false) {
@@ -862,91 +775,44 @@ function payStatus(message, error = false) {
   e.classList.toggle("error", error);
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-// 독립 데모에서만 브라우저 저장소를 사용한다. Web Locks는 동일 출처 탭의 동시 확정을 직렬화한다.
-// 예약번호는 숫자 6자리로 발급하며 취소된 예약번호도 재사용하지 않는다.
-function generateReservationNumber(db) {
-  const used = new Set(db.reservations.map((r) => String(r.reservationNumber)));
-  const start = crypto.getRandomValues(new Uint32Array(1))[0] % 900000;
-  for (let i = 0; i < 900000; i++) {
-    const number = String(100000 + ((start + i) % 900000));
-    if (!used.has(number)) return number;
-  }
-  throw Error("발급 가능한 예약번호가 없습니다.");
-}
-async function demoSubmit(req, owner, fl) {
-  await sleep(600);
-  const commit = () => {
-    const db = readDB(),
-      key = owner + "|" + req.requestId;
-    const fingerprint = JSON.stringify({
-      outcome: req.outcome,
-      legs: req.legs,
-    });
-    if (db.requests[key]) {
-      if (db.requests[key].fingerprint !== fingerprint)
-        throw Error("같은 요청 ID의 내용이 변경되었습니다.");
-      return db.requests[key].result;
-    }
-    let status =
-      req.outcome === "DECLINE"
-        ? "DECLINED"
-        : req.outcome === "CANCEL"
-          ? "CANCELLED"
-          : "CONFIRMED";
-    if (
-      status === "CONFIRMED" &&
-      req.legs.some((l, i) => {
-        const available = demoSeats(fl[i])
-          .filter((x) => x.status === "AVAILABLE")
-          .map((x) => x.code);
-        return l.seats.some((x) => !available.includes(x));
-      })
-    )
-      status = "SEAT_CONFLICT";
-    let reservationNumber;
-    if (status === "CONFIRMED") {
-      reservationNumber = generateReservationNumber(db);
-      for (const l of req.legs)
-        db.booked[l.flightId] = [...(db.booked[l.flightId] || []), ...l.seats];
-      db.reservations.push({
-        owner,
-        reservationNumber,
-        status,
-        legs: req.legs,
-      });
-    }
-    const out = { status, reservationNumber };
-    db.requests[key] = { fingerprint, result: out };
-    localStorage.setItem(DEMODB, JSON.stringify(db));
-    return out;
-  };
-  return navigator.locks
-    ? await navigator.locks.request(DEMODB, commit)
-    : commit();
-}
 async function realSubmit(req) {
-  const res = await api("/payments", "POST", req, true);
-  if (res.status !== 202 || !res.data.confirmationToken)
+  const body = {
+    request_id: req.requestId,
+    outcome: req.outcome,
+    passengers: req.passengers.map(({ passengerRef, familyName, givenName }) => ({
+      passenger_ref: passengerRef,
+      family_name: familyName,
+      given_name: givenName,
+    })),
+    legs: req.legs.map(({ flightId, assignments }) => ({
+      flight_id: flightId,
+      assignments: assignments.map(({ passengerRef, seatNo }) => ({
+        passenger_ref: passengerRef,
+        seat_no: seatNo,
+      })),
+    })),
+  };
+  const res = await api("/payments", "POST", body, true);
+  if (res.status !== 202 || !res.data.confirmation_token)
     throw Error(
       "접수 확인 토큰을 받지 못했습니다. 같은 요청으로 재시도하세요.",
     );
-  const token = res.data.confirmationToken;
+  const token = res.data.confirmation_token;
   for (let i = 0; i < 15; i++) {
     await sleep(i ? 2000 : 700);
     const r = (
-      await api("/payments/result", "POST", { confirmationToken: token }, true)
+      await api("/payments/result", "POST", { confirmation_token: token }, true)
     ).data;
     if (
       ["CONFIRMED", "DECLINED", "CANCELLED", "SEAT_CONFLICT"].includes(r.status)
     )
-      return r;
+      return { ...r, reservationNumber: r.pnr };
     if (i === 4) payStatus("확인 지연: 서버의 최종 결과를 기다리고 있습니다.");
   }
   throw Error("확인 지연: 같은 요청으로 결과를 다시 확인하세요.");
 }
 async function submitPayment(outcome) {
   if (outcome !== "APPROVE") return;
-  if (!DEMO && !CONFIG.apiEnabled) return;
   if (!active() || !readyToPay(seatState) || review?.st !== seatState ||
       !$("payment-checked").checked || !$("payment-dialog").open) return;
   const st = seatState,
@@ -992,9 +858,7 @@ async function submitPayment(outcome) {
   updateSeatSummary();
   payStatus("처리 중 · 서버 확정 결과를 기다립니다.");
   try {
-    const r = DEMO
-      ? await demoSubmit({ ...req, legs }, owner, st.flights)
-      : await realSubmit(req);
+    const r = await realSubmit(req);
     if (!active() || identity.sub !== owner) return;
     if (r.status === "CONFIRMED" && !r.reservationNumber)
       throw Error("예약번호가 누락되었습니다.");
@@ -1008,7 +872,7 @@ async function submitPayment(outcome) {
     sessionStorage.removeItem(attemptKey);
     if (r.status === "CONFIRMED" && r.reservationNumber) {
       payStatus(
-        (DEMO ? "테스트 예약 확정 · 예시 예약번호 " : "예약 확정 · 예약번호 ") +
+        "예약 확정 · 예약번호 " +
           r.reservationNumber +
           "\n" +
           describe(legs),
@@ -1049,94 +913,11 @@ async function submitPayment(outcome) {
 for (const b of document.querySelectorAll("[data-pay]"))
   b.onclick = () => submitPayment(b.dataset.pay);
 // 본인 예약 목록 및 상세는 서버에서 인증 주체로 제한해야 한다.
-// 현재 배포본에는 확정 예약 취소 API가 없으므로 실제 취소 성공을 흉내 내지 않는다.
-let cancellationBusy = false;
 function reservationNotice(message, error = false) {
   const el = $("reservation-notice");
   el.hidden = !message;
   el.textContent = message;
   el.classList.toggle("error", error);
-}
-async function demoCancelReservation(owner, number) {
-  const commit = () => {
-    const db = readDB();
-    const r = db.reservations.find(
-      (x) => x.owner === owner && x.reservationNumber === number,
-    );
-    if (!r) throw Error("본인의 예약을 찾을 수 없습니다.");
-    if (r.status === "CANCELLED") return;
-    if (r.status !== "CONFIRMED")
-      throw Error("확정된 예약만 취소할 수 있습니다.");
-    for (const l of r.legs) {
-      db.booked[l.flightId] = (db.booked[l.flightId] || []).filter(
-        (code) => !l.seats.includes(code),
-      );
-    }
-    r.status = "CANCELLED";
-    localStorage.setItem(DEMODB, JSON.stringify(db));
-  };
-  return navigator.locks
-    ? await navigator.locks.request(DEMODB, commit)
-    : commit();
-}
-function confirmCancel(number) {
-  return new Promise((resolve) => {
-    const d = document.createElement("dialog");
-    d.className = "dialog";
-    const h = document.createElement("h2");
-    h.textContent = "예약 취소 확인";
-    const p = document.createElement("p");
-    p.textContent =
-      "예약번호 " +
-      number +
-      "을 취소하시겠습니까? 모든 승객의 전 구간 좌석이 반환됩니다.";
-    const yes = document.createElement("button");
-    yes.type = "button";
-    yes.className = "primary";
-    yes.textContent = "예약 취소 확정";
-    const no = document.createElement("button");
-    no.type = "button";
-    no.className = "secondary-btn";
-    no.textContent = "돌아가기";
-    let agreed = false;
-    yes.onclick = () => {
-      agreed = true;
-      d.close();
-    };
-    no.onclick = () => d.close();
-    d.addEventListener(
-      "close",
-      () => {
-        d.remove();
-        resolve(agreed);
-      },
-      { once: true },
-    );
-    d.append(h, p, yes, no);
-    document.body.append(d);
-    d.showModal();
-  });
-}
-async function cancelReservation(number, button) {
-  if (!DEMO || !active() || cancellationBusy) return;
-  const owner = identity.sub;
-  if (!(await confirmCancel(number)) || !active() || owner !== identity.sub) return;
-  cancellationBusy = true;
-  button.disabled = true;
-  reservationNotice("예약 취소 처리 중입니다.");
-  try {
-    await demoCancelReservation(owner, number);
-    if (!active() || identity.sub !== owner) return;
-    await loadReservations();
-    reservationNotice(
-      "예약 취소 완료 · 예약번호 " + number + " · 좌석 반환 완료",
-    );
-  } catch (e) {
-    if (active() && identity.sub === owner) reservationNotice(e.message, true);
-  } finally {
-    cancellationBusy = false;
-    if (button.isConnected) button.disabled = false;
-  }
 }
 async function loadReservations() {
   if (!active()) return;
@@ -1144,9 +925,11 @@ async function loadReservations() {
     el = $("reservations");
   el.replaceChildren();
   try {
-    const list = DEMO
-      ? readDB().reservations.filter((x) => x.owner === owner).reverse()
-      : (await api("/reservations", "GET", undefined, true)).data.reservations;
+    const response = await api("/reservations", "GET", undefined, true);
+    const list = response.data.reservations.map((r) => ({
+      ...r,
+      reservationNumber: r.pnr,
+    }));
     if (!active() || identity.sub !== owner) return;
     const filter = $("booking-number").value.trim().toUpperCase();
     const rows = list.filter(
@@ -1177,14 +960,10 @@ async function loadReservations() {
         button.type = "button";
         button.className = "cancel-booking";
         button.textContent = "예약 취소";
-        button.disabled = !DEMO;
-        button.onclick = () => cancelReservation(r.reservationNumber, button);
-        tools.append(button);
-        if (!DEMO) {
-          const note = document.createElement("small");
-          note.textContent = "취소 API 연동 후 이용 가능합니다.";
-          tools.append(note);
-        }
+        button.disabled = true;
+        const note = document.createElement("small");
+        note.textContent = "취소 API 연동 후 이용 가능합니다.";
+        tools.append(button, note);
         item.append(tools);
       }
       el.append(item);
@@ -1218,7 +997,7 @@ $("schedule-form").onsubmit = (e) => {
       " · 전체 " +
       r.seats +
       "석. " +
-      apiNotice(),
+      "실시간 운항편은 항공권 예매에서 조회하세요.",
   );
 };
 for (const b of document.querySelectorAll("[data-dest]"))
@@ -1263,7 +1042,7 @@ function renderAuth() {
     ? identity.email || identity["cognito:username"] || "회원"
     : "";
   if (active)
-    authStatus(DEMO ? "테스트 로그인 상태입니다." : "로그인되었습니다.");
+    authStatus("로그인되었습니다.");
   else authStatus("로그인 후 회원 서비스를 이용할 수 있습니다.");
 }
 function setIdentity(claims) {
@@ -1373,16 +1152,6 @@ async function verifyID(token, nonce) {
   return c;
 }
 async function authorize(signup) {
-  if (DEMO) {
-    $("dialog-title").textContent = signup
-      ? "회원가입 미리보기"
-      : "로그인 미리보기";
-    $("demo-confirm").textContent = signup
-      ? "테스트 가입 후 로그인"
-      : "테스트 로그인";
-    $("demo-dialog").showModal();
-    return;
-  }
   if (!CONFIG.domain || !CONFIG.clientId || !CONFIG.issuer)
     throw Error("로그인 설정을 불러오지 못했습니다.");
   if (!CONFIG.callbacks.includes(REDIRECT_URI))
@@ -1413,11 +1182,6 @@ async function authorize(signup) {
   location.assign(base + (signup ? "/signup?" : "/oauth2/authorize?") + params);
 }
 async function logout() {
-  if (DEMO) {
-    clearSession();
-    if (localPreview) sessionStorage.setItem(SESSION, "signed-out");
-    return;
-  }
   const base = domain();
   clearSession();
   location.assign(
@@ -1450,33 +1214,8 @@ $("auth-main").onclick = () =>
     identity && identity.exp * 1000 > Date.now() ? logout() : authorize(false),
   );
 $("signup").onclick = () => action(() => authorize(true));
-$("close-dialog").onclick = () => $("demo-dialog").close();
-$("demo-confirm").onclick = () => {
-  $("demo-dialog").close();
-  const account = $("demo-account").value;
-  setIdentity({
-    sub: "demo-" + account,
-    email: "테스트 고객 " + account,
-    exp: Math.floor(Date.now() / 1000) + 3600,
-  });
-  sessionStorage.setItem(SESSION, "demo-" + account);
-  resumeDraft();
-};
 async function initialize() {
   renderAuth();
-  $("demo-banner").hidden = !DEMO;
-  $("sample-banner").hidden = DEMO || CONFIG.apiEnabled;
-  if (DEMO) {
-    const account = sessionStorage.getItem(SESSION) ?? (localPreview ? "demo-A" : null);
-    if (["demo-A", "demo-B"].includes(account))
-      setIdentity({
-        sub: account,
-        email: "테스트 고객 " + account.slice(-1),
-        exp: Math.floor(Date.now() / 1000) + 3600,
-      });
-    await resumeDraft();
-    return;
-  }
   const q = new URLSearchParams(location.search);
   if (q.has("code") || q.has("error")) {
     history.replaceState({}, "", location.pathname);
@@ -1522,12 +1261,25 @@ async function initialize() {
 }
 $("auth-main").disabled = true;
 $("signup").disabled = true;
-initialize()
+$("booking").inert = true;
+loadConfig()
+  .then((config) => {
+    CONFIG = config;
+    return initialize();
+  })
   .catch((e) => {
+    if (!CONFIG) {
+      console.error("서비스 설정 로드 실패", e);
+      $("config-error").hidden = false;
+      return;
+    }
     clearSession();
     authStatus(e.message || "인증 상태 확인 실패", true);
   })
   .finally(() => {
-    $("auth-main").disabled = false;
-    $("signup").disabled = false;
+    if (CONFIG) {
+      $("booking").inert = false;
+      $("auth-main").disabled = false;
+      $("signup").disabled = false;
+    }
   });
