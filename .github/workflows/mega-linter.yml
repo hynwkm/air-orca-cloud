@@ -51,13 +51,35 @@ jobs:
           persist-credentials: true # zizmor: ignore[artipacked]
           fetch-depth: 0 # If you use VALIDATE_ALL_CODEBASE = true, you can remove this line to improve performances
 
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: "app/*/source/pom.xml"
+
+      - name: Install Common Layer
+        run: mvn -B -f app/layer/source/pom.xml install -DskipTests
+
+      - name: Resolve Maven dependencies
+        run: |
+          for pom in app/*/source/pom.xml; do
+            if [ "$pom" = "app/layer/source/pom.xml" ]; then
+              continue
+            fi
+
+            echo "Resolving dependencies: $pom"
+            mvn -B -f "$pom" dependency:go-offline
+          done
+
       # MegaLinter
       - name: MegaLinter
         id: ml
         # You can override MegaLinter flavor used to have faster performances
         # More info at https://megalinter.io/flavors/
         # MAJOR-RELEASE-IMPACTED
-        uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed # zizmor: ignore[unpinned-uses,ref-confusion]
+        uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # zizmor: ignore[unpinned-uses,ref-confusion]
         env:
           # All available variables are described in documentation
           # https://megalinter.io/configuration/
@@ -67,8 +89,11 @@ jobs:
           TERRAFORM_TFLINT_UNSECURED_ENV_VARIABLES: GITHUB_TOKEN
           TERRAFORM_TFLINT_ARGUMENTS: "--minimum-failure-severity=error"
           DISABLE: COPYPASTE,SPELL # Uncomment to disable copy-paste and spell checks
+          JAVA_PMD_ARGUMENTS: "--minimum-priority 2"
           ACTION_ZIZMOR_UNSECURED_ENV_VARIABLES: GITHUB_TOKEN
           REPOSITORY_CHECKOV_ARGUMENTS: "--soft-fail-on MEDIUM"
+          JAVA_CHECKSTYLE_CONFIG_FILE: checkstyle.xml
+          JAVA_PMD_CONFIG_FILE: java-pmd-ruleset.xml
 
       # Upload MegaLinter artifacts
       - name: Archive production artifacts
