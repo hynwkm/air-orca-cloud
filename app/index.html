@@ -12,7 +12,7 @@
   </head>
   <body>
     <div id="demo-banner" class="demo" hidden>
-      미리보기 모드 · 실제 계정, 비밀번호, 예약 데이터는 처리하지 않습니다.
+      로컬 테스트 · 실제 결제 없이 예약 내역이 이 브라우저에만 저장됩니다. 테스트용 이름을 입력하세요.
     </div>
     <div id="sample-banner" class="demo" hidden>
       API 연결 전 · 시험용 항공편 및 좌석을 표시합니다. 예약 확정과 결제 제출은
@@ -341,10 +341,17 @@
                 aria-label="좌석 배치도"
               ></div>
             </div>
+            <p id="seat-summary" aria-live="polite"></p>
+            <button type="button" class="secondary-btn" id="next-leg" hidden></button>
+            <section id="passenger-section" hidden>
+              <h3>승객 정보</h3>
+              <p class="muted">각 구간에서 좌석을 선택한 순서대로 배정됩니다. 신분증이나 여권에 표시된 성과 이름을 모두 입력하세요.</p>
+              <div id="passenger-fields"></div>
+            </section>
             <div class="seat-footer">
-              <p id="seat-summary" aria-live="polite"></p>
+              <span id="passenger-hint" class="muted" role="status"></span>
               <button type="button" class="primary" id="confirm-seats">
-                결제하기
+                결제 정보 확인
               </button>
             </div>
             <div id="seat-message" class="seat-msg" role="status"></div>
@@ -534,15 +541,16 @@
     </dialog>
     <!-- 더미 결제창: 열기와 닫기는 서버 요청이나 좌석 점유를 발생시키지 않는다. -->
     <dialog id="payment-dialog" class="dialog">
-      <button class="close" id="close-payment" aria-label="닫기" type="button">
-        ×
-      </button>
-      <h2>테스트 결제</h2>
+      <h2>승객 및 결제 정보 확인</h2>
       <p id="payment-help">실제 청구 및 카드 정보 입력 없음</p>
       <div id="payment-summary" class="payment-summary"></div>
+      <label class="payment-check">
+        <input type="checkbox" id="payment-checked" />
+        승객 이름과 구간별 좌석을 확인했습니다.
+      </label>
       <div class="payment-actions">
-        <button type="button" class="primary" data-pay="APPROVE">
-          결제 진행
+        <button type="button" class="primary" data-pay="APPROVE" disabled>
+          결제하기
         </button>
       </div>
     </dialog>

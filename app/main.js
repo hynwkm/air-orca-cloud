@@ -1,6 +1,13 @@
 /* eslint-env browser */
 "use strict";
-const CONFIG = window.AIR_ORCA_CONFIG;
+const localPreview = !window.AIR_ORCA_CONFIG &&
+  (location.protocol === "file:" ||
+    ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
+const CONFIG = window.AIR_ORCA_CONFIG ?? {
+  demo: localPreview,
+  apiEnabled: false,
+  callbacks: [],
+};
 const DEMO = CONFIG.demo;
 // API가 연결되기 전에는 시험용 항공편과 좌석 배치만 제공한다. 인증은 배포 환경에서 Cognito를 그대로 사용한다.
 const SAMPLE_DATA = DEMO || !CONFIG.apiEnabled;
@@ -111,7 +118,7 @@ $("swap").onclick = () => {
   refreshRouteHint();
   hideSeats();
 };
-function tab(name) {
+function tab(name, bookingNumber = "") {
   if (paymentBusy) return;
   for (const n of ["flight", "lookup", "schedule"]) {
     $(n).hidden = n !== name;
@@ -119,6 +126,11 @@ function tab(name) {
   }
   $("result").hidden = true;
   hideSeats();
+  if (name === "lookup" && active()) {
+    $("booking-number").value = bookingNumber;
+    reservationNotice("");
+    loadReservations();
+  }
 }
 for (const b of document.querySelectorAll("[data-tab]"))
   b.addEventListener("click", () => tab(b.dataset.tab));
@@ -144,11 +156,15 @@ let seatState = null,
   pendingAttempt = null;
 const money = (n) => Number(n).toLocaleString("ko-KR") + "원";
 const active = () => !!identity && identity.exp * 1000 > Date.now();
+const canViewSeats = () => active() || (!DEMO && !CONFIG.apiEnabled);
 function hideSeats() {
   searchEpoch++;
   searchState = null;
   seatState = null;
   pendingAttempt = null;
+  $("payment-dialog").close();
+  $("passenger-fields").replaceChildren();
+  $("payment-summary").replaceChildren();
   $("flight-results").hidden = true;
   $("seat-panel").hidden = true;
   $("seat-message").textContent = "";
@@ -389,7 +405,7 @@ function updateStart() {
   const ok = searchState.picks.every(Boolean);
   $("start-seats").disabled = !ok;
   $("start-hint").textContent = ok
-    ? active()
+    ? canViewSeats()
       ? "항공편을 확인한 뒤 좌석을 선택하세요."
       : "좌석 선택 시 로그인합니다. 로그인 후 예약창으로 돌아옵니다."
     : "매진 또는 잔여석 부족입니다. 좌석 배치 보기로 기종별 좌석을 확인할 수 있습니다.";
@@ -400,7 +416,7 @@ $("flight-form").onsubmit = (e) => {
 };
 $("start-seats").onclick = async () => {
   if (!searchState || paymentBusy || !searchState.picks.every(Boolean)) return;
-  if (!active()) {
+  if (!canViewSeats()) {
     sessionStorage.setItem(
       DRAFT,
       JSON.stringify({
@@ -451,12 +467,12 @@ async function resumeDraft() {
 }
 async function beginSeats() {
   const st = searchState;
-  if (!st || !active() || !st.picks.every(Boolean)) return;
+  if (!st || !canViewSeats() || !st.picks.every(Boolean)) return;
   const epoch = searchEpoch;
   $("start-seats").disabled = true;
   try {
     const maps = await Promise.all(st.picks.map(seats));
-    if (epoch !== searchEpoch || !active()) return;
+    if (epoch !== searchEpoch || !canViewSeats()) return;
     if (
       maps.some(
         (m) => m.filter((x) => x.status === "AVAILABLE").length < st.q.count,
@@ -470,8 +486,9 @@ async function beginSeats() {
       maps,
       count: st.q.count,
       leg: 0,
-      selected: st.picks.map(() => new Set()),
+      selected: st.picks.map(() => Array(st.q.count).fill(null)),
     };
+    buildPassengerFields(seatState);
     pendingAttempt = null;
     $("seat-panel").hidden = false;
     $("confirm-seats").hidden = false;
@@ -583,19 +600,24 @@ function renderSeats() {
           : x.status === "BOOKED"
             ? "확정 좌석"
             : "선택 가능";
-      b.setAttribute("aria-pressed", String(selected.has(x.code)));
+      b.setAttribute("aria-pressed", String(selected.includes(x.code)));
       b.onclick = () => {
         if (paymentBusy || pendingAttempt || st.completed) return;
-        if (selected.has(x.code)) selected.delete(x.code);
-        else if (selected.size < st.count) selected.add(x.code);
+        const current = selected.indexOf(x.code);
+        if (current >= 0) selected[current] = null;
+        else if (selected.includes(null)) selected[selected.indexOf(null)] = x.code;
         else {
           $("seat-message").textContent = "탑승객 수만큼만 선택하세요.";
           return;
         }
         pendingAttempt = null;
-        b.setAttribute("aria-pressed", String(selected.has(x.code)));
+        b.setAttribute("aria-pressed", String(selected.includes(x.code)));
         $("seat-message").textContent = "";
         updateSeatSummary();
+        if (selected.every(Boolean)) {
+          const target = $("next-leg").hidden ? $("passenger-section") : $("next-leg");
+          target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
       };
       line.append(b);
     }
@@ -603,23 +625,65 @@ function renderSeats() {
   }
   updateSeatSummary();
 }
+function buildPassengerFields(st) {
+  const fields = $("passenger-fields");
+  fields.replaceChildren();
+  st.people = Array.from({ length: st.count }, (_, i) => {
+    const row = document.createElement("fieldset");
+    const title = document.createElement("legend");
+    row.append(title);
+    function nameField(caption) {
+      const label = document.createElement("label");
+      label.className = "field";
+      const span = document.createElement("span");
+      span.textContent = caption;
+      const input = document.createElement("input");
+      input.required = true;
+      input.maxLength = 50;
+      input.autocomplete = "off";
+      input.oninput = updateSeatSummary;
+      label.append(span, input);
+      row.append(label);
+      return input;
+    }
+    fields.append(row);
+    return { passengerRef: i + 1, title, family: nameField("성"), given: nameField("이름") };
+  });
+}
+function readyToPay(st) {
+  return st && !st.completed && !paymentBusy &&
+    st.selected.every((leg) => leg.every(Boolean)) &&
+    st.people.every(({ family, given }) =>
+      [family, given].every((input) => input.value.trim() && input.validity.valid));
+}
 function updateSeatSummary() {
   const st = seatState;
+  if (!st) return;
   $("seat-summary").textContent = st.selected
     .map(
       (x, i) =>
         (i ? "오는 편 " : "가는 편 ") +
-        x.size +
+        x.filter(Boolean).length +
         "/" +
         st.count +
         "석 " +
-        [...x].join(", "),
+        x.filter(Boolean).join(", "),
     )
     .join(" / ");
-  $("confirm-seats").disabled =
-    paymentBusy ||
-    st.completed ||
-    !st.selected.every((x) => x.size === st.count);
+  const missing = st.selected.findIndex((leg) => leg.includes(null));
+  $("passenger-section").hidden = !!st.completed;
+  $("next-leg").hidden = missing < 0 || !st.selected[st.leg].every(Boolean);
+  $("next-leg").textContent = missing === 1 ? "오는 편 좌석 선택하기" : "가는 편 좌석 선택하기";
+  st.people.forEach(({ title, family, given }, i) => {
+    title.textContent = "승객 " + (i + 1) + " · " +
+      st.selected.map((leg, j) => (j ? "오는 편 " : "가는 편 ") + (leg[i] || "미선택")).join(" · ");
+    family.disabled = given.disabled = paymentBusy || !!pendingAttempt || !!st.completed;
+  });
+  $("confirm-seats").disabled = !readyToPay(st);
+  $("passenger-hint").textContent = st.completed || paymentBusy ? "" :
+    missing >= 0 ? (missing ? "오는 편" : "가는 편") + " 좌석을 " +
+      st.selected[missing].filter((seat) => !seat).length + "석 더 선택하세요." :
+    !readyToPay(st) ? "모든 승객의 성과 이름을 입력하세요." : "";
 }
 function switchLeg(i) {
   if (seatState && seatState.flights[i] && !paymentBusy) {
@@ -629,6 +693,10 @@ function switchLeg(i) {
 }
 $("out-leg").onclick = () => switchLeg(0);
 $("in-leg").onclick = () => switchLeg(1);
+$("next-leg").onclick = () => {
+  switchLeg(1 - seatState.leg);
+  $("seat-leg").scrollIntoView({ block: "start", behavior: "smooth" });
+};
 function itinerary(st) {
   return st.flights.map((f, i) => ({
     flightId: f.id,
@@ -636,7 +704,7 @@ function itinerary(st) {
     from: f.from,
     to: f.to,
     date: f.date,
-    seats: [...st.selected[i]].sort(),
+    seats: [...st.selected[i]],
     fare: f.fare,
   }));
 }
@@ -663,9 +731,20 @@ function describe(legs) {
     .join("\n");
 }
 // 결제 정보는 문자열 한 덩어리 대신 편별 항목과 총액으로 표시한다.
-function renderPaymentSummary(legs) {
+function renderPaymentSummary(legs, passengers) {
   const el = $("payment-summary");
   el.replaceChildren();
+  passengers.forEach(({ passengerRef, familyName, givenName }, i) => {
+    const row = document.createElement("div");
+    row.className = "pay-person";
+    const name = document.createElement("strong");
+    name.textContent = "승객 " + passengerRef + " · " + familyName + " " + givenName;
+    const seats = document.createElement("span");
+    seats.textContent = legs.map((leg, j) =>
+      (j ? "오는 편 " : "가는 편 ") + leg.seats[i]).join(" / ");
+    row.append(name, seats);
+    el.append(row);
+  });
   legs.forEach((l, i) => {
     const route = findRoute(l.from, l.to),
       block = document.createElement("section");
@@ -701,26 +780,34 @@ function renderPaymentSummary(legs) {
   total.append(label, amount);
   el.append(total);
 }
+let review = null;
 $("confirm-seats").onclick = () => {
-  if (
-    !active() ||
-    !seatState ||
-    paymentBusy ||
-    seatState.completed ||
-    !seatState.selected.every((x) => x.size === seatState.count)
-  )
-    return;
+  if (!canViewSeats() || !readyToPay(seatState)) return;
   const legs = itinerary(seatState);
-  renderPaymentSummary(legs);
-  $("payment-help").textContent =
-    !DEMO && !CONFIG.apiEnabled
+  const passengers = seatState.people.map(({ passengerRef, family, given }) => ({
+    passengerRef, familyName: family.value.trim(), givenName: given.value.trim(),
+  }));
+  review = { st: seatState, legs, passengers };
+  renderPaymentSummary(legs, passengers);
+  $("payment-help").textContent = DEMO
+    ? "테스트 결제입니다. 실제 청구 없이 이 브라우저의 내 예약에 저장됩니다."
+    : !CONFIG.apiEnabled
       ? "API 미연결 상태입니다. 결제 내용만 확인할 수 있으며 실제 접수 및 예약 확정은 불가능합니다."
       : "실제 청구 및 카드 정보 입력 없음 · 좌석은 서버 확정 시 예약됩니다.";
-  for (const b of document.querySelectorAll("[data-pay]"))
-    b.disabled = !DEMO && !CONFIG.apiEnabled;
+  $("payment-checked").checked = false;
+  updatePaymentButton();
   $("payment-dialog").showModal();
 };
-$("close-payment").onclick = () => $("payment-dialog").close();
+function updatePaymentButton() {
+  for (const b of document.querySelectorAll("[data-pay]"))
+    b.disabled = !$("payment-checked").checked || (!DEMO && !CONFIG.apiEnabled) || !active();
+}
+$("payment-checked").onchange = updatePaymentButton;
+$("payment-dialog").onclose = () => {
+  if ($("payment-dialog").open) return;
+  review = null;
+  $("payment-summary").replaceChildren();
+};
 function showReceipt(number, legs) {
   const el = $("payment-result");
   el.replaceChildren();
@@ -744,12 +831,8 @@ function showReceipt(number, legs) {
   view.type = "button";
   view.className = "primary";
   view.textContent = "내 예약 확인";
-  view.onclick = async () => {
-    tab("lookup");
-    $("booking-number").value = /^[0-9]{6}$/.test(String(number))
-      ? String(number)
-      : "";
-    await loadReservations();
+  view.onclick = () => {
+    tab("lookup", /^[0-9]{6}$/.test(String(number)) ? String(number) : "");
     $("booking").scrollIntoView({ behavior: "smooth" });
   };
   const next = document.createElement("button");
@@ -864,11 +947,27 @@ async function realSubmit(req) {
 async function submitPayment(outcome) {
   if (outcome !== "APPROVE") return;
   if (!DEMO && !CONFIG.apiEnabled) return;
-  if (paymentBusy || !active() || !seatState) return;
+  if (!active() || !readyToPay(seatState) || review?.st !== seatState ||
+      !$("payment-checked").checked || !$("payment-dialog").open) return;
   const st = seatState,
     owner = identity.sub;
-  const legs = itinerary(st),
-    signature = JSON.stringify({ outcome, legs });
+  const snapshot = review;
+  const { legs, passengers } = snapshot;
+  const payload = {
+    outcome, passengers,
+    legs: legs.map((leg) => ({
+      flightId: leg.flightId,
+      assignments: passengers.map(({ passengerRef }, i) => ({
+        passengerRef, seatNo: leg.seats[i],
+      })),
+    })),
+  };
+  // 재시도에는 요청 ID와 해시만 저장하고 승객 이름은 저장하지 않는다.
+  const signature = b64(new Uint8Array(await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(JSON.stringify(payload)),
+  )));
+  if (paymentBusy || review !== snapshot || seatState !== st || !active() ||
+      identity.sub !== owner || !$("payment-dialog").open || !$("payment-checked").checked) return;
   if (pendingAttempt && pendingAttempt.signature !== signature) {
     payStatus("이전 결제의 최종 결과를 먼저 확인하세요.", true);
     $("payment-dialog").close();
@@ -878,23 +977,16 @@ async function submitPayment(outcome) {
   const saved = JSON.parse(sessionStorage.getItem(attemptKey) || "null");
   if (saved && saved.signature !== signature) {
     payStatus(
-      "이전 결제의 결과가 확인되지 않았습니다. 기존 결제와 동일한 여정·좌석으로 다시 결제 진행을 눌러 주세요.",
+      "이전 결제의 결과가 확인되지 않았습니다. 동일한 여정과 승객 이름, 좌석 배정으로 다시 시도하세요.",
       true,
     );
     $("payment-dialog").close();
     return;
   }
   if (!pendingAttempt)
-    pendingAttempt = saved || {
-      signature,
-      req: {
-        requestId: random(),
-        outcome,
-        legs: legs.map((l) => ({ flightId: l.flightId, seats: l.seats })),
-      },
-    };
+    pendingAttempt = saved || { signature, requestId: random() };
   sessionStorage.setItem(attemptKey, JSON.stringify(pendingAttempt));
-  const req = pendingAttempt.req;
+  const req = { ...payload, requestId: pendingAttempt.requestId };
   $("payment-dialog").close();
   paymentBusy = true;
   updateSeatSummary();
@@ -922,6 +1014,10 @@ async function submitPayment(outcome) {
           describe(legs),
       );
       st.completed = true;
+      for (const { family, given } of st.people) {
+        family.value = "";
+        given.value = "";
+      }
       $("confirm-seats").hidden = true;
       showReceipt(r.reservationNumber, legs);
     } else if (r.status === "DECLINED")
@@ -937,12 +1033,12 @@ async function submitPayment(outcome) {
         true,
       );
       st.maps = await Promise.all(st.flights.map(seats));
-      st.selected = st.flights.map(() => new Set());
+      st.selected = st.flights.map(() => Array(st.count).fill(null));
       renderSeats();
     } else throw Error("확정 결과를 확인하지 못했습니다.");
   } catch (e) {
     payStatus(
-      e.message + " 같은 여정·좌석에서 결제 진행을 다시 눌러 주세요.",
+      e.message + " 같은 여정·좌석에서 결제하기를 다시 눌러 주세요.",
       true,
     );
   } finally {
@@ -988,16 +1084,16 @@ function confirmCancel(number) {
     const d = document.createElement("dialog");
     d.className = "dialog";
     const h = document.createElement("h2");
-    h.textContent = "결제 취소 확인";
+    h.textContent = "예약 취소 확인";
     const p = document.createElement("p");
     p.textContent =
-      "예약 " +
+      "예약번호 " +
       number +
-      "의 결제를 취소하시겠습니까? 선택한 모든 좌석이 반환됩니다.";
+      "을 취소하시겠습니까? 모든 승객의 전 구간 좌석이 반환됩니다.";
     const yes = document.createElement("button");
     yes.type = "button";
     yes.className = "primary";
-    yes.textContent = "결제 취소 확정";
+    yes.textContent = "예약 취소 확정";
     const no = document.createElement("button");
     no.type = "button";
     no.className = "secondary-btn";
@@ -1023,17 +1119,17 @@ function confirmCancel(number) {
 }
 async function cancelReservation(number, button) {
   if (!DEMO || !active() || cancellationBusy) return;
-  if (!(await confirmCancel(number))) return;
   const owner = identity.sub;
+  if (!(await confirmCancel(number)) || !active() || owner !== identity.sub) return;
   cancellationBusy = true;
   button.disabled = true;
-  reservationNotice("결제 취소 처리 중입니다.");
+  reservationNotice("예약 취소 처리 중입니다.");
   try {
     await demoCancelReservation(owner, number);
     if (!active() || identity.sub !== owner) return;
     await loadReservations();
     reservationNotice(
-      "테스트 결제 취소 완료 · 예약번호 " + number + " · 좌석 반환 완료",
+      "예약 취소 완료 · 예약번호 " + number + " · 좌석 반환 완료",
     );
   } catch (e) {
     if (active() && identity.sub === owner) reservationNotice(e.message, true);
@@ -1049,7 +1145,7 @@ async function loadReservations() {
   el.replaceChildren();
   try {
     const list = DEMO
-      ? readDB().reservations.filter((x) => x.owner === owner)
+      ? readDB().reservations.filter((x) => x.owner === owner).reverse()
       : (await api("/reservations", "GET", undefined, true)).data.reservations;
     if (!active() || identity.sub !== owner) return;
     const filter = $("booking-number").value.trim().toUpperCase();
@@ -1067,15 +1163,10 @@ async function loadReservations() {
       const summary = document.createElement("summary");
       const statusLabel = {
         CONFIRMED: "예약 확정",
-        CANCELLED: "결제 취소 완료",
+        CANCELLED: "예약 취소 완료",
       };
-      summary.textContent =
-        r.reservationNumber +
-        " · " +
-        (statusLabel[r.status] || r.status) +
-        " (" +
-        r.status +
-        ")";
+      summary.textContent = "예약번호 " + r.reservationNumber + " · " +
+        (statusLabel[r.status] || r.status);
       const detail = document.createElement("p");
       detail.textContent = describe(r.legs);
       item.append(summary, detail);
@@ -1085,7 +1176,7 @@ async function loadReservations() {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "cancel-booking";
-        button.textContent = "결제 취소";
+        button.textContent = "예약 취소";
         button.disabled = !DEMO;
         button.onclick = () => cancelReservation(r.reservationNumber, button);
         tools.append(button);
@@ -1292,6 +1383,8 @@ async function authorize(signup) {
     $("demo-dialog").showModal();
     return;
   }
+  if (!CONFIG.domain || !CONFIG.clientId || !CONFIG.issuer)
+    throw Error("로그인 설정을 불러오지 못했습니다.");
   if (!CONFIG.callbacks.includes(REDIRECT_URI))
     throw Error("Cognito에 등록된 HTTPS 홈페이지 주소에서 접속하세요.");
   const base = domain(),
@@ -1322,6 +1415,7 @@ async function authorize(signup) {
 async function logout() {
   if (DEMO) {
     clearSession();
+    if (localPreview) sessionStorage.setItem(SESSION, "signed-out");
     return;
   }
   const base = domain();
@@ -1373,7 +1467,7 @@ async function initialize() {
   $("demo-banner").hidden = !DEMO;
   $("sample-banner").hidden = DEMO || CONFIG.apiEnabled;
   if (DEMO) {
-    const account = sessionStorage.getItem(SESSION);
+    const account = sessionStorage.getItem(SESSION) ?? (localPreview ? "demo-A" : null);
     if (["demo-A", "demo-B"].includes(account))
       setIdentity({
         sub: account,

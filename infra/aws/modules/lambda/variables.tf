@@ -4,12 +4,6 @@ variable "project_name" {
   type        = string
 }
 
-# Root 설정: 배포 환경
-variable "environment" {
-  description = "Deployment environment"
-  type        = string
-}
-
 # Root 설정: Lambda 실행 환경
 variable "runtime" {
   description = "Runtime of the Lambda function"
@@ -69,5 +63,13 @@ variable "db_connections" {
 # RDS Proxy 모듈 출력: DB 사용자 IAM 인증 설정
 variable "reservation_queue_arn" {
   description = "Reservation SQS ARN"
+  type        = string
+}
+
+
+# VPC와 공용 Layer를 사용하지 않는 별도 리소스로 구성할 예정
+# Cognito Pre Sign-up Lambda 배포 패키지 경로
+variable "pre_sign_up_package" {
+  description = "Path to the Cognito Pre Sign-up Lambda JAR file"
   type        = string
 }
