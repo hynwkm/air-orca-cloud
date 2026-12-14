@@ -46,14 +46,3 @@ resource "aws_lambda_function" "pre_sign_up" {
   ]
 }
 
-# Cognito Pre Sign-up Lambda ARN
-output "pre_sign_up_lambda_arn" {
-  value = aws_lambda_function.pre_sign_up.arn
-}
-
-# VPC와 공용 Layer를 사용하지 않는 별도 리소스로 구성할 예정
-# Cognito Pre Sign-up Lambda 배포 패키지 경로
-variable "pre_sign_up_package" {
-  description = "Path to the Cognito Pre Sign-up Lambda JAR file"
-  type        = string
-}
