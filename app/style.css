@@ -176,6 +176,9 @@ table {
 }
 
 .hero {
+  position: relative;
+  overflow: hidden;
+  background: #096d96;
   color: white;
   min-height: 365px;
 }
@@ -183,6 +186,7 @@ table {
 .hero .wrap {
   position: relative;
   padding-top: 52px;
+  padding-bottom: 88px;
   z-index: 1;
 }
 
@@ -200,11 +204,39 @@ table {
 
 .hero-art {
   position: absolute;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, transparent, black 45%);
   right: 0;
   top: 0;
   height: 100%;
   width: 65%;
   opacity: .96;
+}
+
+@media (max-width: 800px) {
+  .top .wrap,
+  .header,
+  .nav {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+
+  .top .wrap {
+    height: auto;
+    min-height: 42px;
+  }
+
+  .header {
+    padding-bottom: 12px;
+  }
+
+  .hero-art {
+    opacity: .25;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
 }
 
 .eyebrow {
