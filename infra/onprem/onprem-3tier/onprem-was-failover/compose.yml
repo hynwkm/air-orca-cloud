@@ -62,7 +62,7 @@ services:
     expose:
       - "${APP_PORT:-8000}"
     mem_limit: 512m
-
+.sql
     # 정상 종료 대기
 
     # Gunicorn의 Graceful Shutdown 고려

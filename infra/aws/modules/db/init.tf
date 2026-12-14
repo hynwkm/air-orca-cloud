@@ -20,7 +20,7 @@ resource "terraform_data" "db_init_build" {
   triggers_replace = [timestamp()]
 
   provisioner "local-exec" {
-    working_dir = local.db_init_repo_root
+    working_dir = "${local.db_init_repo_root}/scripts"
     interpreter = var.db_init_build_interpreter
     command     = "bash build.sh"
   }
