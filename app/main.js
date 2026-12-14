@@ -69,14 +69,14 @@ function refreshRouteHint() {
   const r = findRoute($("from").value, $("to").value);
   $("route-hint").textContent = r
     ? "선택 노선: " +
-      airportLabel($("from").value) +
-      " ↔ " +
-      airportLabel($("to").value) +
-      " · 운항 기종 " +
-      r.model +
-      " · 전체 " +
-      r.seats +
-      "석"
+    airportLabel($("from").value) +
+    " ↔ " +
+    airportLabel($("to").value) +
+    " · 운항 기종 " +
+    r.model +
+    " · 전체 " +
+    r.seats +
+    "석"
     : "";
 }
 for (const [a, b] of [
@@ -254,7 +254,8 @@ async function search(q) {
     searchState = {
       q,
       groups,
-      picks: groups.map((g) => g.find((f) => f.available >= q.count) || null),
+      picks: groups.map((g) =>
+        g.find((f) => f.available >= q.count && f.fare != null) || null),
     };
     renderFlights();
     result("운항편 조회 결과입니다.");
@@ -277,7 +278,7 @@ function renderFlights() {
       el.append(p);
     }
     for (const f of g) {
-      const ok = f.available >= st.q.count;
+      const ok = f.available >= st.q.count && f.fare != null;
       const l = document.createElement("label");
       l.className = "flight-card" + (ok ? "" : " sold");
       const input = document.createElement("input");
@@ -316,7 +317,11 @@ function renderFlights() {
         (ok ? "" : f.available === 0 ? " · 매진" : " · 인원보다 잔여석 부족");
       info.append(title, small, inv);
       const price = document.createElement("strong");
-      price.textContent = money(f.fare) + " / 1인";
+      price.textContent = f.available === 0
+        ? "매진"
+        : f.fare == null
+          ? "운임 확인 불가"
+          : money(f.fare) + " / 1인";
       l.append(input, info, price);
       el.append(l);
       const layout = document.createElement("button");
@@ -385,7 +390,7 @@ async function resumeDraft() {
     if (searchState) {
       searchState.picks = searchState.groups.map(
         (g, i) =>
-          g.find((f) => f.id === d.ids[i] && f.available >= q.count) || null,
+          g.find((f) => f.id === d.ids[i] && f.available >= q.count && f.fare != null) || null,
       );
       renderFlights();
       if (searchState.picks.every(Boolean)) await beginSeats();
@@ -577,7 +582,7 @@ function buildPassengerFields(st) {
   });
 }
 function readyToPay(st) {
-  return st && !st.completed && !paymentBusy &&
+  return st && !st.completed && !paymentBusy && !st.refreshFailed &&
     st.selected.every((leg) => leg.every(Boolean)) &&
     st.people.every(({ family, given }) =>
       [family, given].every((input) => input.value.trim() && input.validity.valid));
@@ -609,7 +614,7 @@ function updateSeatSummary() {
   $("passenger-hint").textContent = st.completed || paymentBusy ? "" :
     missing >= 0 ? (missing ? "오는 편" : "가는 편") + " 좌석을 " +
       st.selected[missing].filter((seat) => !seat).length + "석 더 선택하세요." :
-    !readyToPay(st) ? "모든 승객의 성과 이름을 입력하세요." : "";
+      !readyToPay(st) ? "모든 승객의 성과 이름을 입력하세요." : "";
 }
 function switchLeg(i) {
   if (seatState && seatState.flights[i] && !paymentBusy) {
@@ -804,7 +809,7 @@ async function realSubmit(req) {
       await api("/payments/result", "POST", { confirmation_token: token }, true)
     ).data;
     if (
-      ["CONFIRMED", "DECLINED", "CANCELLED", "SEAT_CONFLICT"].includes(r.status)
+      ["CONFIRMED", "DECLINED", "CANCELLED", "SEAT_CONFLICT", "FAILED"].includes(r.status)
     )
       return { ...r, reservationNumber: r.pnr };
     if (i === 4) payStatus("확인 지연: 서버의 최종 결과를 기다리고 있습니다.");
@@ -814,7 +819,7 @@ async function realSubmit(req) {
 async function submitPayment(outcome) {
   if (outcome !== "APPROVE") return;
   if (!active() || !readyToPay(seatState) || review?.st !== seatState ||
-      !$("payment-checked").checked || !$("payment-dialog").open) return;
+    !$("payment-checked").checked || !$("payment-dialog").open) return;
   const st = seatState,
     owner = identity.sub;
   const snapshot = review;
@@ -833,7 +838,7 @@ async function submitPayment(outcome) {
     "SHA-256", new TextEncoder().encode(JSON.stringify(payload)),
   )));
   if (paymentBusy || review !== snapshot || seatState !== st || !active() ||
-      identity.sub !== owner || !$("payment-dialog").open || !$("payment-checked").checked) return;
+    identity.sub !== owner || !$("payment-dialog").open || !$("payment-checked").checked) return;
   if (pendingAttempt && pendingAttempt.signature !== signature) {
     payStatus("이전 결제의 최종 결과를 먼저 확인하세요.", true);
     $("payment-dialog").close();
@@ -863,7 +868,7 @@ async function submitPayment(outcome) {
     if (r.status === "CONFIRMED" && !r.reservationNumber)
       throw Error("예약번호가 누락되었습니다.");
     if (
-      !["CONFIRMED", "DECLINED", "CANCELLED", "SEAT_CONFLICT"].includes(
+      !["CONFIRMED", "DECLINED", "CANCELLED", "SEAT_CONFLICT", "FAILED"].includes(
         r.status,
       )
     )
@@ -873,9 +878,9 @@ async function submitPayment(outcome) {
     if (r.status === "CONFIRMED" && r.reservationNumber) {
       payStatus(
         "예약 확정 · 예약번호 " +
-          r.reservationNumber +
-          "\n" +
-          describe(legs),
+        r.reservationNumber +
+        "\n" +
+        describe(legs),
       );
       st.completed = true;
       for (const { family, given } of st.people) {
@@ -891,6 +896,54 @@ async function submitPayment(outcome) {
       );
     else if (r.status === "CANCELLED")
       payStatus("결제 취소 (CANCELLED) · 여정으로 돌아왔습니다.");
+    else if (r.status === "FAILED") {
+      payStatus(
+        "예약 처리에 실패했습니다. 최신 좌석 상태를 확인하고 있습니다.",
+        true,
+      );
+
+      try {
+        const maps = await Promise.all(st.flights.map(seats));
+
+        if (seatState !== st || !active() || identity.sub !== owner) return;
+
+        st.maps = maps;
+        st.refreshFailed = false;
+
+        // 기존 좌석 중 현재 선택 가능한 좌석만 유지
+        st.selected = st.selected.map((leg, i) =>
+          leg.map((code) =>
+            maps[i].some(
+              (seat) => seat.code === code && seat.status === "AVAILABLE",
+            )
+              ? code
+              : null,
+          ),
+        );
+
+        renderSeats();
+
+        const needsReselection = st.selected.some((leg) =>
+          leg.includes(null),
+        );
+
+        payStatus(
+          needsReselection
+            ? "예약에 실패했습니다. 선택할 수 없는 좌석을 다시 선택해 주세요."
+            : "예약에 실패했습니다. 기존 좌석과 승객 정보가 유지됩니다. 다시 시도해 주세요.",
+          true,
+        );
+      } catch {
+        if (seatState !== st) return;
+
+        st.refreshFailed = true;
+
+        payStatus(
+          "좌석 정보를 불러오지 못했습니다. 항공편을 다시 검색해 주세요.",
+          true,
+        );
+      }
+    }
     else if (r.status === "SEAT_CONFLICT") {
       payStatus(
         "결제 거절: 다른 고객이 먼저 예약한 좌석입니다. 좌석을 다시 선택하세요.",
@@ -990,14 +1043,14 @@ $("schedule-form").onsubmit = (e) => {
   if (!r) return result("운항하지 않는 노선입니다.", true);
   result(
     airportLabel(a) +
-      " → " +
-      airportLabel(b) +
-      " | " +
-      r.model +
-      " · 전체 " +
-      r.seats +
-      "석. " +
-      "실시간 운항편은 항공권 예매에서 조회하세요.",
+    " → " +
+    airportLabel(b) +
+    " | " +
+    r.model +
+    " · 전체 " +
+    r.seats +
+    "석. " +
+    "실시간 운항편은 항공권 예매에서 조회하세요.",
   );
 };
 for (const b of document.querySelectorAll("[data-dest]"))
@@ -1186,11 +1239,11 @@ async function logout() {
   clearSession();
   location.assign(
     base +
-      "/logout?" +
-      new URLSearchParams({
-        client_id: CONFIG.clientId,
-        logout_uri: REDIRECT_URI,
-      }),
+    "/logout?" +
+    new URLSearchParams({
+      client_id: CONFIG.clientId,
+      logout_uri: REDIRECT_URI,
+    }),
   );
 }
 async function action(fn) {
@@ -1259,15 +1312,15 @@ async function initialize() {
   }
   await resumeDraft();
 }
-$("auth-main").disabled = true;
-$("signup").disabled = true;
-$("booking").inert = true;
-loadConfig()
-  .then((config) => {
-    CONFIG = config;
-    return initialize();
-  })
-  .catch((e) => {
+
+async function start() {
+  $("auth-main").disabled = true;
+  $("signup").disabled = true;
+  $("booking").inert = true;
+  try {
+    CONFIG = await loadConfig();
+    await initialize();
+  } catch (e) {
     if (!CONFIG) {
       console.error("서비스 설정 로드 실패", e);
       $("config-error").hidden = false;
@@ -1275,11 +1328,13 @@ loadConfig()
     }
     clearSession();
     authStatus(e.message || "인증 상태 확인 실패", true);
-  })
-  .finally(() => {
+  } finally {
     if (CONFIG) {
       $("booking").inert = false;
       $("auth-main").disabled = false;
       $("signup").disabled = false;
     }
-  });
+  }
+}
+
+start();
