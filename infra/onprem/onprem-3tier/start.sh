@@ -209,15 +209,22 @@ if [[ -e "$HASH" ]] && grep -qE '^[[:space:]]*#' "$HASH"; then
 	rm -f -- "$HASH"
 fi
 if [[ ! -e "$HASH" ]]; then
-	[[ -t 0 ]] || fail '최초 직원 비밀번호 생성은 대화형 터미널에서 실행하세요.'
-	while true; do
-		read -rs -p '직원 계정 비밀번호 입력(영문/숫자): ' STAFF_PASSWORD
-		echo
-		if [[ "$STAFF_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
-			break
-		fi
-		log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
-	done
+	if [[ -n "${STAFF_PASSWORD:-}" ]]; then
+		[[ "$STAFF_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]] || fail 'STAFF_PASSWORD는 영문과 숫자만 사용할 수 있습니다.'
+		log '환경변수 STAFF_PASSWORD를 사용해 직원 계정 비밀번호를 설정합니다.'
+	elif [[ -t 0 ]]; then
+		while true; do
+			read -rs -p '직원 계정 비밀번호 입력(영문/숫자): ' STAFF_PASSWORD
+			echo
+			if [[ "$STAFF_PASSWORD" =~ ^[a-zA-Z0-9]+$ ]]; then
+				break
+			fi
+			log "ERROR: 비밀번호는 영문과 숫자만 사용할 수 있습니다."
+		done
+	else
+		STAFF_PASSWORD="$(head -c 1024 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-16)"
+		log "비대화형 실행: 직원 계정 초기 비밀번호를 자동 생성했습니다 ($STAFF_PASSWORD)"
+	fi
 
 	make_secret "$HASH" 'import sys; from werkzeug.security import generate_password_hash; print(generate_password_hash(sys.stdin.read().rstrip("\n")))' <<<"$STAFF_PASSWORD"
 	unset STAFF_PASSWORD

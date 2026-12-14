@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Rocky Linux 10 메인 서버 VM 사전작업 자동화 스크립트
-# - OS 패키지 및 SELinux 유틸리티 설치, Docker Engine & Compose v2 자동 설치
-# - 단일 NIC 3개 대역(172.16.10/20/30.100/24) 고정 IP 및 IP 포워딩 설정
-# - firewalld 포트/NAT/포워딩 및 Docker DOCKER-USER 체인 우회 설정
-# - 빈 디스크 4개 자동 탐지 후 RAID 10(/dev/md0, XFS) 및 /srv/mysql-data 마운트
+# Air Orca 온프레미스 전체 스택 통합 부트스트랩 & 기동 스크립트 (Rocky Linux 10)
+# - [1/4] OS 패키지(Java 21·Maven·Python3·SELinux), Docker Engine & Compose v2, Terraform 설치
+# - [2/4] 단일 NIC 3개 대역(172.16.10/20/30.100/24) 고정 IP 및 IP 포워딩 설정
+# - [3/4] firewalld 포트/NAT/포워딩 및 Docker DOCKER-USER 체인 우회 설정
+# - [4/4] 빈 디스크 4개 자동 탐지 후 RAID 10(/dev/md0, XFS) 및 /srv/mysql-data 마운트
+# - 이후 사내 DNS(CoreDNS) -> 3티어(DB/WAS/Web) -> 모니터링(Grafana 등) 순차 기동
 # ==============================================================================
-set -euo pipefail
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 # ----------------------------- 기본 설정값 ------------------------------------
 SERVER_IP="172.16.10.100/24"
@@ -26,10 +29,12 @@ RAID_DEV="/dev/md0"
 MOUNT_POINT="/srv/mysql-data"
 
 DOCKER_REPO_URL="https://download.docker.com/linux/rhel/docker-ce.repo"
+HASHICORP_REPO_URL="https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo"
 
 AUTO_YES=false
 DRY_RUN=false
 SKIP_RAID=false
+PREPARE=false
 
 # ----------------------------- 출력 유틸리티 ----------------------------------
 RED='\033[0;31m'
@@ -46,17 +51,19 @@ die()       { log_err "$*"; exit 1; }
 
 usage() {
   cat <<'EOF'
-사용법: sudo bash prepare-server-vm.sh [옵션]
+사용법: sudo bash up.sh [옵션]
+  (최초 실행 시 진행 중 직원 계정 비밀번호 입력창이 표시되며, STAFF_PASSWORD 환경변수로도 전달 가능)
 
 옵션:
-  -y, --yes                 확인 프롬프트 없이 자동 진행
-      --dry-run             실제 변경 없이 탐지 결과 및 실행 예정 작업만 출력
+  -y, --yes                 RAID 10 포맷 확인 프롬프트 없이 자동 진행
+      --dry-run             실제 변경 없이 VM 사전작업 탐지 결과 및 실행 예정 작업만 출력
       --nic <장치명>        사용할 네트워크 인터페이스 지정 (예: ens160)
       --con-name <프로필명> NetworkManager 연결 프로필명 직접 지정
       --gateway <IP>        기본 게이트웨이 IP 지정 (기본: 자동 감지 또는 172.16.10.1)
       --dns "<IP1 IP2>"     DNS 서버 목록 지정 (기본: "172.16.10.53 8.8.8.8")
       --raid-disks "<목록>" RAID 10에 사용할 4개 디스크 지정 (예: "/dev/sdb /dev/sdc /dev/sdd /dev/sde")
       --skip-raid           RAID 10 및 마운트 단계 건너뛰기
+      --prepare             3티어 이미지 강제 재빌드/재다운로드 (--prepare 전달)
   -h, --help                도움말 출력
 EOF
 }
@@ -72,6 +79,7 @@ while [[ $# -gt 0 ]]; do
     --dns)          DNS_SERVERS="${2:-}"; shift 2 ;;
     --raid-disks)   RAID_DISKS="${2:-}"; shift 2 ;;
     --skip-raid)    SKIP_RAID=true; shift ;;
+    --prepare)      PREPARE=true; shift ;;
     -h|--help)      usage; exit 0 ;;
     *)              die "알 수 없는 옵션입니다: $1 (도움말: --help)" ;;
   esac
@@ -103,7 +111,7 @@ run_cmd() {
 }
 
 # ==============================================================================
-# 1. OS 패키지, SELinux, Docker Engine & Docker Compose v2 설치/점검
+# 1. OS 패키지, SELinux, Docker Engine & Compose v2, Terraform 설치/점검
 # ==============================================================================
 install_docker_engine() {
   log_info "공식 Docker 저장소에서 Docker Engine 및 Compose v2를 설치합니다."
@@ -112,7 +120,6 @@ install_docker_engine() {
     run_cmd curl -fsSL "$DOCKER_REPO_URL" -o /etc/yum.repos.d/docker-ce.repo
   fi
 
-  # podman-docker가 설치돼 있으면 docker-ce와 충돌하므로 사전 제거
   if rpm -q podman-docker >/dev/null 2>&1; then
     log_warn "충돌 패키지(podman-docker)를 제거합니다."
     run_cmd dnf remove -y podman-docker
@@ -128,12 +135,25 @@ install_docker_engine() {
   run_cmd systemctl enable --now docker
 }
 
+install_terraform() {
+  log_info "공식 HashiCorp 저장소에서 Terraform을 설치합니다."
+
+  if [[ ! -f /etc/yum.repos.d/hashicorp.repo ]]; then
+    run_cmd curl -fsSL "$HASHICORP_REPO_URL" -o /etc/yum.repos.d/hashicorp.repo
+  fi
+
+  run_cmd dnf install -y terraform
+}
+
 step_packages_and_docker() {
-  log_info "=== [1/4] OS 패키지 및 Docker 환경 설치/점검 ==="
+  log_info "=== [VM 1/4] OS 패키지, Docker 및 Terraform 설치/점검 ==="
 
   command -v dnf >/dev/null 2>&1 || die "dnf를 찾을 수 없습니다. Rocky Linux / RHEL 계열 환경인지 확인하세요."
 
-  local pkgs=(git curl util-linux acl bind-utils mdadm NetworkManager firewalld)
+  local pkgs=(
+    git curl util-linux acl bind-utils mdadm NetworkManager firewalld
+    java-21-openjdk-devel maven python3 python3-pip
+  )
 
   if command -v getenforce >/dev/null 2>&1; then
     local selinux_mode
@@ -158,7 +178,6 @@ step_packages_and_docker() {
     log_ok "필수 OS 패키지가 모두 이미 설치되어 있습니다."
   fi
 
-  # Docker Engine 미설치 시 자동 설치
   if ! command -v docker >/dev/null 2>&1; then
     install_docker_engine
   else
@@ -169,22 +188,26 @@ step_packages_and_docker() {
     fi
   fi
 
-  # Docker Compose v2 (--wait-timeout 지원) 확인 및 미설치/구버전 시 플러그인 설치
   if [[ "$DRY_RUN" == true ]] && ! command -v docker >/dev/null 2>&1; then
     log_info "[DRY-RUN] Docker 설치 후 docker compose --wait-timeout 지원 여부를 확인합니다."
-    return 0
+  else
+    if ! docker compose version >/dev/null 2>&1 || ! docker compose up --help 2>&1 | grep -q -- '--wait-timeout'; then
+      log_warn "docker compose v2(--wait-timeout 지원)가 없어 설치/업데이트를 진행합니다."
+      install_docker_engine
+    fi
+
+    if [[ "$DRY_RUN" == false ]]; then
+      systemctl is-active --quiet docker || die "Docker 서비스 시작에 실패했습니다."
+      docker compose up --help 2>&1 | grep -q -- '--wait-timeout' || \
+        die "Docker Compose 버전이 --wait-timeout 옵션을 지원하지 않습니다."
+      log_ok "Docker Engine 및 Compose 확인 완료 ($(docker compose version --short 2>/dev/null || echo 'supported'))"
+    fi
   fi
 
-  if ! docker compose version >/dev/null 2>&1 || ! docker compose up --help 2>&1 | grep -q -- '--wait-timeout'; then
-    log_warn "docker compose v2(--wait-timeout 지원)가 없어 설치/업데이트를 진행합니다."
-    install_docker_engine
-  fi
-
-  if [[ "$DRY_RUN" == false ]]; then
-    systemctl is-active --quiet docker || die "Docker 서비스 시작에 실패했습니다."
-    docker compose up --help 2>&1 | grep -q -- '--wait-timeout' || \
-      die "Docker Compose 버전이 --wait-timeout 옵션을 지원하지 않습니다."
-    log_ok "Docker Engine 및 Compose 확인 완료 ($(docker compose version --short 2>/dev/null || echo 'supported'))"
+  if ! command -v terraform >/dev/null 2>&1; then
+    install_terraform
+  else
+    log_ok "Terraform 이미 설치됨 ($(terraform version | head -n 1))"
   fi
 }
 
@@ -192,7 +215,6 @@ step_packages_and_docker() {
 # 2. 네트워크(단일 NIC 3개 대역 고정 IP) 및 IP 포워딩 설정
 # ==============================================================================
 detect_network_profile() {
-  # 1) NIC 이름 결정
   if [[ -z "$NIC_NAME" ]]; then
     NIC_NAME="$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')"
   fi
@@ -204,7 +226,6 @@ detect_network_profile() {
   fi
   [[ -n "$NIC_NAME" ]] || die "유선 네트워크 인터페이스(ethernet)를 자동으로 찾지 못했습니다. --nic 옵션으로 지정하세요."
 
-  # 2) NetworkManager 프로필명 결정
   if [[ -z "$CON_NAME" ]]; then
     CON_NAME="$(nmcli -t -f NAME,DEVICE connection show --active | awk -F: -v dev="$NIC_NAME" '$2==dev {print $1; exit}')"
   fi
@@ -213,7 +234,6 @@ detect_network_profile() {
   fi
   [[ -n "$CON_NAME" ]] || die "인터페이스 '${NIC_NAME}'에 연결된 NetworkManager 프로필을 찾지 못했습니다. --con-name으로 지정하세요."
 
-  # 3) 게이트웨이 결정
   if [[ -z "$GATEWAY_IP" ]]; then
     local current_gw
     current_gw="$(ip -4 route show default dev "$NIC_NAME" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="via"){print $(i+1); exit}}')"
@@ -226,7 +246,7 @@ detect_network_profile() {
 }
 
 step_network_and_forwarding() {
-  log_info "=== [2/4] 네트워크(3개 대역 고정 IP) 및 IP 포워딩 설정 ==="
+  log_info "=== [VM 2/4] 네트워크(3개 대역 고정 IP) 및 IP 포워딩 설정 ==="
 
   systemctl is-active --quiet NetworkManager || run_cmd systemctl enable --now NetworkManager
   detect_network_profile
@@ -249,7 +269,6 @@ step_network_and_forwarding() {
     log_ok "네트워크 IP 설정 적용 완료"
   fi
 
-  # IP 포워딩 영구 활성화
   local sysctl_file="/etc/sysctl.d/99-ip-forward.conf"
   if [[ -f "$sysctl_file" ]] && grep -Eq '^\s*net\.ipv4\.ip_forward\s*=\s*1\s*$' "$sysctl_file"; then
     log_ok "${sysctl_file} 이미 설정됨"
@@ -276,7 +295,7 @@ step_network_and_forwarding() {
 # 3. firewalld 및 Docker DOCKER-USER 포워딩 설정
 # ==============================================================================
 step_firewall_and_docker_forward() {
-  log_info "=== [3/4] firewalld 및 DOCKER-USER 포워딩 설정 ==="
+  log_info "=== [VM 3/4] firewalld 및 DOCKER-USER 포워딩 설정 ==="
 
   run_cmd systemctl enable --now firewalld
 
@@ -304,7 +323,6 @@ step_firewall_and_docker_forward() {
     log_ok "firewalld 필수 규칙이 이미 모두 적용되어 있습니다."
   fi
 
-  # DOCKER-USER 체인 즉시 적용
   if [[ "$DRY_RUN" == false ]] && ! iptables -L DOCKER-USER -n >/dev/null 2>&1; then
     die "iptables DOCKER-USER 체인이 없습니다. Docker 서비스 상태를 확인하세요."
   fi
@@ -325,7 +343,6 @@ step_firewall_and_docker_forward() {
   done
   log_ok "DOCKER-USER 즉시 포워딩 규칙 확인/적용 완료"
 
-  # 재부팅 유지용 systemd 서비스 등록
   local unit_file="/etc/systemd/system/docker-user-forward.service"
   if [[ "$DRY_RUN" == true ]]; then
     echo -e "${YELLOW}[DRY-RUN]${NC} create ${unit_file} & enable docker-user-forward.service"
@@ -361,11 +378,9 @@ detect_empty_raid_disks() {
   local candidates=()
   local disk
 
-  # TYPE이 disk인 블록 디바이스만 순회
   while IFS= read -r disk; do
     [[ -n "$disk" ]] || continue
 
-    # 1) 루트/부트/스왑 등 하위 파티션·LVM·RAID·마운트가 하나라도 있으면 제외
     if lsblk -npo MOUNTPOINT "$disk" 2>/dev/null | grep -qE '\S'; then
       continue
     fi
@@ -375,7 +390,6 @@ detect_empty_raid_disks() {
       continue
     fi
 
-    # 2) 기존 파일시스템 / RAID 슈퍼블록 / LVM PV 시그니처가 있으면 제외
     if wipefs -n "$disk" 2>/dev/null | grep -qE '\S'; then
       continue
     fi
@@ -383,7 +397,6 @@ detect_empty_raid_disks() {
       continue
     fi
 
-    # 3) 읽기 전용 디스크 제외
     if [[ "$(lsblk -dnpo RO "$disk" 2>/dev/null | tr -d ' ')" == "1" ]]; then
       continue
     fi
@@ -395,21 +408,19 @@ detect_empty_raid_disks() {
 }
 
 step_raid10_mount() {
-  log_info "=== [4/4] DB용 RAID 10 구성 및 ${MOUNT_POINT} 마운트 ==="
+  log_info "=== [VM 4/4] DB용 RAID 10 구성 및 ${MOUNT_POINT} 마운트 ==="
 
   if [[ "$SKIP_RAID" == true ]]; then
     log_warn "--skip-raid 옵션으로 RAID 구성 단계를 건너뜁니다."
     return 0
   fi
 
-  # 이미 올바르게 마운트되어 있으면 건너뜀
   if findmnt -n -o SOURCE,FSTYPE,TARGET --mountpoint "$MOUNT_POINT" 2>/dev/null | grep -qE "^/dev/md[0-9]+\s+xfs\s+${MOUNT_POINT}$"; then
     log_ok "${MOUNT_POINT} 경로에 RAID XFS 볼륨이 이미 마운트되어 있습니다."
     findmnt -n -o SOURCE,FSTYPE,TARGET --mountpoint "$MOUNT_POINT"
     return 0
   fi
 
-  # /dev/md0가 이미 존재하지만 마운트가 안 된 경우 데이터 손실 방지를 위해 중단
   if [[ -b "$RAID_DEV" ]]; then
     die "${RAID_DEV} 장치가 이미 존재하지만 ${MOUNT_POINT}에 마운트되어 있지 않습니다. 기존 데이터 확인 후 수동 마운트하거나 정리하세요."
   fi
@@ -446,7 +457,6 @@ step_raid10_mount() {
     return 0
   fi
 
-  # mdadm.conf 중복 없이 저장
   local md_scan
   md_scan="$(mdadm --detail --scan)"
   if [[ -n "$md_scan" ]]; then
@@ -456,7 +466,6 @@ step_raid10_mount() {
     fi
   fi
 
-  # UUID 기반 /etc/fstab 영구 마운트 등록
   local uuid
   uuid="$(blkid -s UUID -o value "$RAID_DEV")"
   [[ -n "$uuid" ]] || die "${RAID_DEV}의 UUID를 가져오지 못했습니다."
@@ -471,30 +480,43 @@ step_raid10_mount() {
 }
 
 # ==============================================================================
-# 메인 실행 및 최종 검증
+# 메인 실행: VM 사전작업 -> DNS -> 3티어 -> 모니터링
 # ==============================================================================
 main() {
-  log_info "Rocky Linux 10 메인 서버 VM 사전작업 자동화를 시작합니다."
-  [[ "$DRY_RUN" == true ]] && log_warn "DRY-RUN 모드: 실제 시스템 변경은 수행하지 않습니다."
+  log_info "Air Orca 온프레미스 통합 부트스트랩을 시작합니다."
+  [[ "$DRY_RUN" == true ]] && log_warn "DRY-RUN 모드: 실제 시스템 변경 및 컨테이너 기동은 수행하지 않습니다."
 
   step_packages_and_docker
   step_network_and_forwarding
   step_firewall_and_docker_forward
   step_raid10_mount
 
-  echo ""
-  log_ok "=== 모든 사전작업이 완료되었습니다 ==="
-  if [[ "$DRY_RUN" == false ]]; then
-    log_info "요약 확인:"
-    echo " - Docker: $(docker --version) | $(docker compose version)"
-    echo " - IP 포워딩: $(cat /proc/sys/net/ipv4/ip_forward)"
-    echo " - IP 목록:"
-    ip -4 -brief addr show dev "${NIC_NAME}" || ip -4 -brief addr show
-    echo " - firewalld: $(firewall-cmd --list-services) | ports: $(firewall-cmd --list-ports) | masquerade: $(firewall-cmd --query-masquerade && echo yes || echo no)"
-    if [[ "$SKIP_RAID" == false ]]; then
-      echo " - DB 마운트: $(findmnt -n -o SOURCE,FSTYPE,TARGET --mountpoint "${MOUNT_POINT}")"
-    fi
+  if [[ "$DRY_RUN" == true ]]; then
+    echo ""
+    log_ok "=== DRY-RUN 점검 완료 (컨테이너 기동은 건너뜀) ==="
+    return 0
   fi
+
+  echo ""
+  log_info "=== [서비스 1/3] 사내 DNS (CoreDNS) 기동 ==="
+  bash "$SCRIPT_DIR/onprem-DNS/setup-dns.sh"
+
+  echo ""
+  log_info "=== [서비스 2/3] 온프레미스 3티어 (DB → WAS → Web) 기동 ==="
+  if [[ "$PREPARE" == true ]]; then
+    bash "$SCRIPT_DIR/onprem-3tier/start.sh" --prepare
+  else
+    bash "$SCRIPT_DIR/onprem-3tier/start.sh"
+  fi
+
+  echo ""
+  log_info "=== [서비스 3/3] 온프레미스 모니터링 (Grafana·Prometheus·Loki·Alloy) 기동 ==="
+  bash "$SCRIPT_DIR/onprem-MT/run.sh" up
+
+  echo ""
+  log_ok "=== 온프레미스 전체 스택 기동이 완료되었습니다 ==="
+  echo " - 직원 포털: http://staff.air-orca.internal"
+  echo " - Grafana  : https://172.16.10.100:8443"
 }
 
 main "$@"
