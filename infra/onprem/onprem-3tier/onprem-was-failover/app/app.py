@@ -4,11 +4,10 @@ from datetime import timedelta, timezone
 from functools import wraps
 from pathlib import Path
 
+import db
 from flask import Flask, jsonify, request, session
 from mysql.connector import Error as MySQLError
 from werkzeug.security import check_password_hash
-
-import db
 
 
 # Docker Secrets
