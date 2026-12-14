@@ -24,6 +24,7 @@ credentials/
 *.crt
 *.cer
 *.ppk
+.my.cnf
 
 # AWS credentials
 .aws/
@@ -54,6 +55,7 @@ id_ed25519
 
 # Terraform working directory
 **/.terraform/*
+.terraform/
 
 # Terraform state files
 *.tfstate
@@ -219,5 +221,6 @@ url-shortener.code-workspace
 
 # MegaLinter generated reports
 megalinter-reports/
-mega-linter.log
 
+.secrets/
+__pycache__/

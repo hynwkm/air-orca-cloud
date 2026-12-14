@@ -6,7 +6,7 @@ locals {
       filesha256("${local.db_init_repo_root}/build.sh"),
       filesha256("${local.db_init_repo_root}/app/db-init/handler.py"),
       filesha256("${local.db_init_repo_root}/schema.sql"),
-      filesha256("${local.db_init_repo_root}/flight-seed.sql")
+      filesha256("${local.db_init_repo_root}/seed.sql")
     ],
     [for name in sort(tolist(fileset("${local.db_init_repo_root}/app/db-init/grants", "*.sql"))) :
       filesha256("${local.db_init_repo_root}/app/db-init/grants/${name}")
