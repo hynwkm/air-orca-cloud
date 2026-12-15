@@ -161,6 +161,11 @@ resource "aws_iam_role_policy" "process_reservation" {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
         Resource = var.db_connections["process_reservation"].secret_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["lambda:InvokeFunction"]
+        Resource = aws_lambda_function.lambda["handle_payment"].arn
       }
     ]
   })
