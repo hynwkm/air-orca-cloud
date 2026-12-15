@@ -9,6 +9,7 @@
   --ink: #17334b;
   --paper: #fff;
   --danger: #a12e2e;
+
   font-family: Arial, "Malgun Gothic", sans-serif;
   color: var(--ink);
   background: white;
@@ -316,7 +317,7 @@ input {
   padding: 0 12px;
 }
 
-input[aria-invalid=true] {
+input[aria-invalid="true"] {
   border-color: var(--danger);
 }
 
@@ -548,7 +549,7 @@ input:focus-visible {
   position: relative;
 }
 
-.route-line:after {
+.route-line::after {
   content: "";
   position: absolute;
   right: 0;
@@ -668,6 +669,7 @@ input:focus-visible {
     opacity: 1;
     transform: scale(1);
   }
+
   50% {
     opacity: .65;
     transform: scale(.9);
@@ -716,7 +718,7 @@ input:focus-visible {
 
 /* 화면 크기에 따른 반응형 레이아웃 */
 
-@media (max-width: 680px) {
+@media (width <= 680px) {
   .wrap {
     padding-left: 15px;
     padding-right: 15px;
