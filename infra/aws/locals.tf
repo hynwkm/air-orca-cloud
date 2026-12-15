@@ -1,7 +1,4 @@
 locals {
-  # Lambda 설정
-  lambda_timeout_seconds = 30
-
   # 프로젝트 경로
   frontend_dir = "${path.root}/../../app"
   build_dir    = "${path.root}/../../build"

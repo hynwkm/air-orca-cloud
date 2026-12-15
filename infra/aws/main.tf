@@ -12,7 +12,7 @@ module "vpc" {
   availability_zone_count = var.availability_zone_count
 
   # VPC Endpoints
-  interface_endpoints = ["sqs", "logs", "secretsmanager"]
+  interface_endpoints = ["sqs", "logs", "secretsmanager", "lambda"]
 
   # Site-to-Site VPN
   enable_vpn                 = var.enable_vpn
@@ -24,7 +24,7 @@ module "sqs" {
   source = "./modules/sqs"
 
   project_name           = var.project_name
-  lambda_timeout_seconds = local.lambda_timeout_seconds
+  lambda_timeout_seconds = 60
 
 }
 
@@ -129,31 +129,39 @@ module "lambdas" {
 
   functions = {
     search_flights = {
-      handler                        = "com.airorca.SearchFlightsHandler::handleRequest"
-      deployment_package             = "${local.build_dir}/search-flights.jar"
-      reserved_concurrent_executions = 5
+      handler            = "com.airorca.SearchFlightsHandler::handleRequest"
+      deployment_package = "${local.build_dir}/search-flights.jar"
+      # reserved_concurrent_executions = 5
+      timeout     = 45
+      memory_size = 1024
     }
 
     get_seat_availability = {
       handler            = "com.airorca.GetSeatAvailabilityHandler::handleRequest"
       deployment_package = "${local.build_dir}/get-seat-availability.jar"
+      timeout            = 45
+      memory_size        = 1024
     }
 
     create_reservation = {
       handler            = "com.airorca.CreateReservationHandler::handleRequest"
       deployment_package = "${local.build_dir}/create-reservation.jar"
+      timeout            = 30
+      memory_size        = 512
     }
 
     process_reservation = {
       handler            = "com.airorca.ProcessReservationHandler::handleRequest"
       deployment_package = "${local.build_dir}/process-reservation.jar"
-      timeout            = local.lambda_timeout_seconds
+      timeout            = 60
+      memory_size        = 1024
     }
 
     handle_payment = {
       handler            = "com.airorca.HandlePaymentHandler::handleRequest"
       deployment_package = "${local.build_dir}/handle-payment.jar"
-      timeout            = local.lambda_timeout_seconds
+      timeout            = 45
+      memory_size        = 1024
     }
   }
 }
@@ -186,10 +194,15 @@ module "api_gateway" {
   project_name = var.project_name
   environment  = var.environment
 
-  get_seat_availability_lambda_invoke_arn = module.lambdas.get_seat_availability_lambda_arn
+  get_seat_availability_lambda_invoke_arn = module.lambdas.get_seat_availability_invoke_arn
   handle_payment_lambda_invoke_arn        = module.lambdas.handle_payment_invoke_arn
-  create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_arn
-  search_flights_lambda_invoke_arn        = module.lambdas.search_flights_lambda_arn
+  create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_invoke_arn
+  search_flights_lambda_invoke_arn        = module.lambdas.search_flights_invoke_arn
+
+  search_flights_function_name        = module.lambdas.search_flights_function_name
+  get_seat_availability_function_name = module.lambdas.get_seat_availability_function_name
+  create_reservation_function_name    = module.lambdas.create_reservation_producer_function_name
+  handle_payment_function_name        = module.lambdas.handle_payment_function_name
 
   cognito_user_pool_arn = module.cognito.user_pool_arn
 }
@@ -255,6 +268,17 @@ resource "aws_s3_object" "css" {
   source       = "${local.frontend_dir}/style.css"
   source_hash  = filemd5("${local.frontend_dir}/style.css")
   content_type = "text/css; charset=utf-8"
+
+  cache_control = "no-cache, no-store, must-revalidate"
+}
+
+resource "aws_s3_object" "js" {
+  bucket = module.s3.bucket_name
+  key    = "main.js"
+
+  source       = "${local.frontend_dir}/main.js"
+  source_hash  = filemd5("${local.frontend_dir}/main.js")
+  content_type = "application/javascript; charset=utf-8"
 
   cache_control = "no-cache, no-store, must-revalidate"
 }

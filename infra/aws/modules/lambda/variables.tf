@@ -17,7 +17,8 @@ variable "functions" {
     handler                        = string
     deployment_package             = string
     reserved_concurrent_executions = optional(number, -1)
-    timeout                        = optional(number, 10)
+    timeout                        = optional(number, 60)
+    memory_size                    = optional(number, 1024)
   }))
 }
 
