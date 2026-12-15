@@ -39,3 +39,23 @@ variable "handle_payment_lambda_invoke_arn" {
   description = "Invocation ARN of the payment handling Lambda function"
   type        = string
 }
+
+variable "search_flights_function_name" {
+  description = "The function name of search flights"
+  type        = string
+}
+
+variable "get_seat_availability_function_name" {
+  description = "The function name of get seat availability"
+  type        = string
+}
+
+variable "create_reservation_function_name" {
+  description = "The function name of the create reservation"
+  type        = string
+}
+
+variable "handle_payment_function_name" {
+  description = "The function name of the handle payment"
+  type        = string
+}
