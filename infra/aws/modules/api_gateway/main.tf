@@ -25,7 +25,7 @@ resource "aws_api_gateway_request_validator" "body_and_parameters" {
 }
 
 
-resource "api_gateway_resource" "api" {
+resource "aws_api_gateway_resource" "api" {
   rest_api_id = aws_api_gateway_rest_api.airline.id
   parent_id   = aws_api_gateway_rest_api.airline.root_resource_id
   path_part   = "api"
