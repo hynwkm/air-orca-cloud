@@ -1,6 +1,6 @@
 resource "aws_api_gateway_resource" "payments" {
   rest_api_id = aws_api_gateway_rest_api.airline.id
-  parent_id   = aws_api_gateway_rest_api.airline.root_resource_id
+  parent_id   = aws_api_gateway_rest_api.airline.api.id
   path_part   = "payments"
 }
 

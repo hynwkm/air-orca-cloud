@@ -24,6 +24,7 @@ resource "aws_lambda_function" "lambda" {
   handler       = each.value.handler
   runtime       = var.runtime
   timeout       = each.value.timeout
+  memory_size   = each.value.memory_size
 
   # Deployment package
   filename         = each.value.deployment_package
