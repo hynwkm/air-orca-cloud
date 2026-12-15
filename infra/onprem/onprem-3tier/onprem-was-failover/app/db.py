@@ -100,50 +100,60 @@ def get_connection(target="aws"):
 
 
 def _read_with_failover(
-    query: Callable[Concatenate[Any, _P], _R],
-) -> Callable[_P, _R]:
+    query: Callable[Concatenate[Any, _P], _R] | None = None,
+    *,
+    include_source: bool = False,
+):
     """조회 전체를 재시도한다. 쓰기 작업에는 사용하지 않는다."""
 
-    @wraps(query)
-    def run(*args: _P.args, **kwargs: _P.kwargs) -> _R:
-        for target in ("aws", "onprem"):
-            conn = None
-            try:
-                conn = get_connection(target)
-                if conn is None:
-                    continue
-                return query(conn, *args, **kwargs)
-            except mysql.connector.Error as error:
-                unavailable = error.errno in {
-                    1040,
-                    1053,
-                    2002,
-                    2003,
-                    2005,
-                    2006,
-                    2013,
-                    2055,
-                    4031,
-                    9501,
-                } or isinstance(
-                    error,
-                    (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError),
-                )
-                # 인증/권한/SQL/인증서 오류는 설정 오류이므로 그대로 알린다.
-                if target == "onprem" or not unavailable:
-                    raise
-                logging.getLogger(__name__).warning(
-                    "AWS DB unavailable; retrying read on on-premises (errno=%s)",
-                    error.errno,
-                )
-            finally:
-                if conn is not None:
-                    # 끊어진 연결의 정리 오류로 전환을 중단하지 않는다.
-                    with suppress(mysql.connector.Error, OSError):
-                        conn.close()
-        raise RuntimeError("No database connection is configured")
+    def decorator(
+        fn: Callable[Concatenate[Any, _P], _R],
+    ) -> Callable[_P, Any]:
+        @wraps(fn)
+        def run(*args: _P.args, **kwargs: _P.kwargs) -> Any:
+            for target in ("aws", "onprem"):
+                conn = None
+                try:
+                    conn = get_connection(target)
+                    if conn is None:
+                        continue
+                    result = fn(conn, *args, **kwargs)
+                    return (result, target) if include_source else result
+                except mysql.connector.Error as error:
+                    unavailable = error.errno in {
+                        1040,
+                        1053,
+                        2002,
+                        2003,
+                        2005,
+                        2006,
+                        2013,
+                        2055,
+                        4031,
+                        9501,
+                    } or isinstance(
+                        error,
+                        (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError),
+                    )
+                    # 인증/권한/SQL/인증서 오류는 설정 오류이므로 그대로 알린다.
+                    if target == "onprem" or not unavailable:
+                        raise
+                    logging.getLogger(__name__).warning(
+                        "AWS DB unavailable; retrying read on on-premises (errno=%s)",
+                        error.errno,
+                    )
+                finally:
+                    if conn is not None:
+                        # 끊어진 연결의 정리 오류로 전환을 중단하지 않는다.
+                        with suppress(mysql.connector.Error, OSError):
+                            conn.close()
+            raise RuntimeError("No database connection is configured")
 
-    return run
+        return run
+
+    if query is not None:
+        return decorator(query)
+    return decorator
 
 
 # ==========================================
@@ -232,7 +242,7 @@ def _heartbeat(cursor):
 # ==========================================
 
 
-@_read_with_failover
+@_read_with_failover(include_source=True)
 def get_reservation(conn, pnr):
     # 재시도 시 예약 정보와 Heartbeat 모두 새 DB의 동일 스냅샷에서 읽는다.
     conn.start_transaction(
@@ -249,7 +259,7 @@ def get_reservation(conn, pnr):
 # ==========================================
 
 
-@_read_with_failover
+@_read_with_failover(include_source=True)
 def get_heartbeat(conn):
     with conn.cursor(dictionary=True) as cursor:
         return _heartbeat(cursor)
