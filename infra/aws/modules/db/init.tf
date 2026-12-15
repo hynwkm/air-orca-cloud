@@ -1,41 +1,3 @@
-# Deployment-time bootstrap. No public/API Gateway trigger, and no invocation on destroy.
-locals {
-  db_init_repo_root = abspath("${path.module}/../../../..")
-  db_init_source_hash = sha256(join("", concat(
-    [
-      filesha256("${local.db_init_repo_root}/scripts/build.sh"),
-      filesha256("${local.db_init_repo_root}/app/db-init/handler.py"),
-      filesha256("${local.db_init_repo_root}/schema.sql"),
-      filesha256("${local.db_init_repo_root}/seed.sql")
-    ],
-    [for name in sort(tolist(fileset("${local.db_init_repo_root}/app/db-init/grants", "*.sql"))) :
-      filesha256("${local.db_init_repo_root}/app/db-init/grants/${name}")
-    ]
-  )))
-}
-
-resource "terraform_data" "db_init_build" {
-  # Prepare every apply, including on a fresh PC or after deleting build/.
-  # This does not invoke the database initializer on unchanged source.
-  triggers_replace = [timestamp()]
-
-  provisioner "local-exec" {
-    working_dir = "${local.db_init_repo_root}/scripts"
-    interpreter = var.db_init_build_interpreter
-    command     = "bash build.sh"
-  }
-}
-
-data "archive_file" "db_init" {
-  type             = "zip"
-  source_dir       = var.db_init_source_dir
-  output_path      = "${var.db_init_source_dir}.zip"
-  output_file_mode = "0644"
-
-  # Read only after local-exec succeeds; no generated files are required at plan.
-  depends_on = [terraform_data.db_init_build]
-}
-
 resource "aws_security_group" "db_init" {
   name        = "air-orca-db-init-sg"
   description = "Database initializer: Aurora and Secrets Manager only"
@@ -131,8 +93,8 @@ resource "aws_lambda_function" "db_init" {
   # Only one deployment-time initializer may execute at a time.
   reserved_concurrent_executions = 1
 
-  filename         = data.archive_file.db_init.output_path
-  source_code_hash = data.archive_file.db_init.output_base64sha256
+  filename         = var.db_init_package_path
+  source_code_hash = filebase64sha256(var.db_init_package_path)
 
   vpc_config {
     subnet_ids         = var.private_db_subnet_ids
@@ -162,7 +124,6 @@ resource "aws_lambda_invocation" "db_init" {
   input         = jsonencode({ operation = "initialize" })
 
   triggers = {
-    source_hash      = local.db_init_source_hash
     cluster_resource = aws_rds_cluster.db.cluster_resource_id
     replication_host = var.replication_host
     secret_versions = sha256(jsonencode({

@@ -55,16 +55,11 @@ variable "endpoint_security_group_id" {
   type        = string
 }
 
-variable "db_init_source_dir" {
-  description = "Directory prepared automatically by Terraform during apply"
+variable "db_init_package_path" {
+  description = "Path to the database initializer Lambda package"
   type        = string
 }
 
-variable "db_init_build_interpreter" {
-  description = "Interpreter executable and arguments for the local DB package build"
-  type        = list(string)
-  default     = null
-}
 
 variable "replication_host" {
   description = "Exact IPv4 source address Aurora sees for the on-premises replica"
