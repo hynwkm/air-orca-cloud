@@ -5,7 +5,7 @@
 # - [2/4] 단일 NIC 3개 대역(172.16.10/20/30.100/24) 고정 IP 및 IP 포워딩 설정
 # - [3/4] firewalld 포트/NAT/포워딩 및 Docker DOCKER-USER 체인 우회 설정
 # - [4/4] 빈 디스크 4개 자동 탐지 후 RAID 10(/dev/md0, XFS) 및 /srv/mysql-data 마운트
-# - 이후 사내 DNS(CoreDNS) -> 3티어(DB/WAS/Web) -> 모니터링(Grafana 등) 순차 기동
+# - 이후 사내 DNS(CoreDNS) -> 3티어(DB/WAS/Web) 순차 기동
 # ==============================================================================
 set -Eeuo pipefail
 
@@ -480,7 +480,7 @@ step_raid10_mount() {
 }
 
 # ==============================================================================
-# 메인 실행: VM 사전작업 -> DNS -> 3티어 -> 모니터링
+# 메인 실행: VM 사전작업 -> DNS -> 3티어
 # ==============================================================================
 main() {
   log_info "Air Orca 온프레미스 통합 부트스트랩을 시작합니다."
@@ -498,11 +498,11 @@ main() {
   fi
 
   echo ""
-  log_info "=== [서비스 1/3] 사내 DNS (CoreDNS) 기동 ==="
+  log_info "=== [서비스 1/2] 사내 DNS (CoreDNS) 기동 ==="
   bash "$SCRIPT_DIR/onprem-DNS/setup-dns.sh"
 
   echo ""
-  log_info "=== [서비스 2/3] 온프레미스 3티어 (DB → WAS → Web) 기동 ==="
+  log_info "=== [서비스 2/2] 온프레미스 3티어 (DB → WAS → Web) 기동 ==="
   if [[ "$PREPARE" == true ]]; then
     bash "$SCRIPT_DIR/onprem-3tier/start.sh" --prepare
   else
@@ -510,13 +510,9 @@ main() {
   fi
 
   echo ""
-  log_info "=== [서비스 3/3] 온프레미스 모니터링 (Grafana·Prometheus·Loki·Alloy) 기동 ==="
-  bash "$SCRIPT_DIR/onprem-MT/run.sh" up
-
-  echo ""
-  log_ok "=== 온프레미스 전체 스택 기동이 완료되었습니다 ==="
+  log_ok "=== 온프레미스 DNS 및 3티어 스택 기동이 완료되었습니다 ==="
   echo " - 직원 포털: http://staff.air-orca.internal"
-  echo " - Grafana  : https://172.16.10.100:8443"
+  echo " - 모니터링 기동: sudo bash $SCRIPT_DIR/up-monitoring.sh"
 }
 
 main "$@"

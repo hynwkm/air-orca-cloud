@@ -10,7 +10,6 @@ import logging
 import os
 from collections.abc import Callable
 from contextlib import suppress
-from functools import wraps
 from pathlib import Path
 from typing import Any, Concatenate, ParamSpec, TypeVar
 
@@ -99,51 +98,48 @@ def get_connection(target="aws"):
     )
 
 
-def _read_with_failover(
+def _execute_with_failover(
     query: Callable[Concatenate[Any, _P], _R],
-) -> Callable[_P, _R]:
-    """조회 전체를 재시도한다. 쓰기 작업에는 사용하지 않는다."""
-
-    @wraps(query)
-    def run(*args: _P.args, **kwargs: _P.kwargs) -> _R:
-        for target in ("aws", "onprem"):
-            conn = None
-            try:
-                conn = get_connection(target)
-                if conn is None:
-                    continue
-                return query(conn, *args, **kwargs)
-            except mysql.connector.Error as error:
-                unavailable = error.errno in {
-                    1040,
-                    1053,
-                    2002,
-                    2003,
-                    2005,
-                    2006,
-                    2013,
-                    2055,
-                    4031,
-                    9501,
-                } or isinstance(
-                    error,
-                    (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError),
-                )
-                # 인증/권한/SQL/인증서 오류는 설정 오류이므로 그대로 알린다.
-                if target == "onprem" or not unavailable:
-                    raise
-                logging.getLogger(__name__).warning(
-                    "AWS DB unavailable; retrying read on on-premises (errno=%s)",
-                    error.errno,
-                )
-            finally:
-                if conn is not None:
-                    # 끊어진 연결의 정리 오류로 전환을 중단하지 않는다.
-                    with suppress(mysql.connector.Error, OSError):
-                        conn.close()
-        raise RuntimeError("No database connection is configured")
-
-    return run
+    *args: _P.args,
+    **kwargs: _P.kwargs,
+) -> tuple[_R, str]:
+    """조회 전체를 재시도하고 실제 응답한 DB 출처를 함께 반환한다. 쓰기 작업에는 사용하지 않는다."""
+    for target in ("aws", "onprem"):
+        conn = None
+        try:
+            conn = get_connection(target)
+            if conn is None:
+                continue
+            return query(conn, *args, **kwargs), target
+        except mysql.connector.Error as error:
+            unavailable = error.errno in {
+                1040,
+                1053,
+                2002,
+                2003,
+                2005,
+                2006,
+                2013,
+                2055,
+                4031,
+                9501,
+            } or isinstance(
+                error,
+                (ConnectionTimeoutError, ReadTimeoutError, WriteTimeoutError),
+            )
+            # 인증/권한/SQL/인증서 오류는 설정 오류이므로 그대로 알린다.
+            if target == "onprem" or not unavailable:
+                raise
+            logging.getLogger(__name__).warning(
+                "AWS DB unavailable; retrying read on on-premises (errno=%s)",
+                error.errno,
+            )
+        finally:
+            if conn is not None:
+                # 끊어진 연결의 정리 오류로 전환을 중단하지 않는다.
+                with suppress(mysql.connector.Error, OSError):
+                    conn.close()
+    raise RuntimeError("No database connection is configured")
 
 
 # ==========================================
@@ -232,8 +228,7 @@ def _heartbeat(cursor):
 # ==========================================
 
 
-@_read_with_failover
-def get_reservation(conn, pnr):
+def _query_reservation(conn, pnr):
     # 재시도 시 예약 정보와 Heartbeat 모두 새 DB의 동일 스냅샷에서 읽는다.
     conn.start_transaction(
         isolation_level="REPEATABLE READ", consistent_snapshot=True, readonly=True
@@ -244,15 +239,23 @@ def get_reservation(conn, pnr):
         return rows, _heartbeat(cursor)
 
 
+def get_reservation(pnr):
+    (rows, heartbeat), db_source = _execute_with_failover(_query_reservation, pnr)
+    return rows, heartbeat, db_source
+
+
 # ==========================================
 # 5. 복제 Heartbeat 단독 조회
 # ==========================================
 
 
-@_read_with_failover
-def get_heartbeat(conn):
+def _query_heartbeat(conn):
     with conn.cursor(dictionary=True) as cursor:
         return _heartbeat(cursor)
+
+
+def get_heartbeat():
+    return _execute_with_failover(_query_heartbeat)
 
 
 # ==========================================
@@ -260,8 +263,7 @@ def get_heartbeat(conn):
 # ==========================================
 
 
-@_read_with_failover
-def check_db(conn):
+def _query_check_db(conn):
     # AWS 또는 대체 DB에서 실제 업무 테이블을 조회할 수 있어야 정상이다.
     with conn.cursor() as cursor:
         for query in (
@@ -273,3 +275,8 @@ def check_db(conn):
             cursor.execute(query)
             cursor.fetchall()
     return True
+
+
+def check_db():
+    result, _ = _execute_with_failover(_query_check_db)
+    return result

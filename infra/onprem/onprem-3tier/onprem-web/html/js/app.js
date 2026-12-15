@@ -84,7 +84,32 @@ function clearResults () {
   $('pnr').removeAttribute('aria-invalid')
 }
 
-function heartbeat (h, loading = false) {
+function dbSourceInfo (source) {
+  if (source === 'aws') {
+    return ['실시간 서버 조회', 'status db-aws']
+  }
+  if (source === 'onprem') {
+    return ['백업 서버 조회', 'status db-onprem']
+  }
+  return ['DB 확인 불가', 'status neutral']
+}
+
+function updateDbSourceBadge (source, loading = false) {
+  const elBadge = $('db-source-badge')
+  if (!elBadge) return
+  if (loading) {
+    elBadge.textContent = 'DB 확인 중'
+    elBadge.className = 'status neutral'
+    return
+  }
+  const [text, cls] = dbSourceInfo(source)
+  elBadge.textContent = text
+  elBadge.className = cls
+}
+
+function heartbeat (h, loading = false, dbSource = null) {
+  updateDbSourceBadge(dbSource, loading)
+
   // 데이터 반영 상태 확인 중
   if (loading) {
     $('heartbeat-status').textContent = '확인 중'
@@ -179,7 +204,7 @@ async function refreshHeartbeat () {
   const s = searchSeq
   try {
     const d = await api('/api/replication/status')
-    if (signedIn && e === epoch && s === searchSeq) heartbeat(d.heartbeat)
+    if (signedIn && e === epoch && s === searchSeq) heartbeat(d.heartbeat, false, d.db_source)
   } catch (err) {
     if (e !== epoch || s !== searchSeq) return
     if (err.status === 401) { resetLogin('로그인 시간이 만료되었습니다. 다시 로그인해 주세요.') } else heartbeat(null)
@@ -218,10 +243,13 @@ function render (data) {
       'hint'
     )
   )
-  summary.append(
-    top,
-    el('p', '예약 정보 변경 : ' + (data.version ?? '확인 불가'), 'meta hint')
+  const [sourceText, sourceCls] = dbSourceInfo(data.db_source)
+  const meta = el('div', null, 'meta')
+  meta.append(
+    el('span', '예약 정보 변경 : ' + (data.version ?? '확인 불가'), 'hint'),
+    el('span', sourceText, sourceCls)
   )
+  summary.append(top, meta)
   const sub = el('div', null, 'section-head')
   sub.append(
     el('h2', '여정 및 승객 정보'),
@@ -316,7 +344,7 @@ $('search').addEventListener('submit', async (e) => {
   try {
     const d = await api('/api/reservations', { pnr })
     if (token !== epoch || s !== searchSeq || !signedIn) return
-    heartbeat(d.heartbeat)
+    heartbeat(d.heartbeat, false, d.db_source)
     $('feedback').className =
       'feedback' +
       (!d.found || d.heartbeat?.status !== 'RECENT' ? ' warning' : '')
