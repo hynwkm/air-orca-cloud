@@ -25,20 +25,20 @@ output "pre_sign_up_lambda_arn" {
 
 output "search_flights_function_name" {
   description = "Search flights Lambda function name"
-  value       = aws_lambda_function.search_flights.function_name
+  value       = aws_lambda_function.lambda["search_flights"].function_name
 }
 
 output "get_seat_availability_function_name" {
   description = "Get seat availability Lambda function name"
-  value       = aws_lambda_function.get_seat_availability.function_name
+  value       = aws_lambda_function.lambda["get_seat_availability"].function_name
 }
 
 output "create_reservation_producer_function_name" {
   description = "Create reservation Lambda function name"
-  value       = aws_lambda_function.create_reservation.function_name
+  value       = aws_lambda_function.lambda["create_reservation"].function_name
 }
 
 output "handle_payment_function_name" {
   description = "Handle payment Lambda function name"
-  value       = aws_lambda_function.handle_payment.function_name
+  value       = aws_lambda_function.lambda["handle_payment"].function_name
 }
