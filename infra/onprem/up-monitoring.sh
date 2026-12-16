@@ -120,15 +120,65 @@ ensure_grafana_admin_password() {
   log_ok "Grafana 관리자 비밀번호를 onprem-MT/.env에 저장했습니다."
 }
 
+sync_aws_credentials() {
+  ensure_env_file
+
+  if ! command -v aws >/dev/null 2>&1; then
+    log_warn "aws CLI를 찾을 수 없어 AWS CloudWatch 자격 증명 자동 설정을 건너뜁니다."
+    return 0
+  fi
+
+  local role_arn="${AWS_GRAFANA_ROLE_ARN:-$(get_env_val AWS_GRAFANA_ROLE_ARN "")}"
+  local key_id="" secret_key="" session_token=""
+
+  if [[ -n "$role_arn" ]]; then
+    local creds=""
+    if creds="$(aws sts assume-role \
+      --role-arn "$role_arn" \
+      --role-session-name "air-orca-grafana" \
+      --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+      --output text 2>/dev/null)"; then
+      read -r key_id secret_key session_token <<<"$creds"
+    else
+      log_warn "AWS_GRAFANA_ROLE_ARN(${role_arn}) AssumeRole에 실패했습니다. 기존/기본 자격 증명을 확인합니다."
+    fi
+  fi
+
+  if [[ -z "$key_id" || -z "$secret_key" ]]; then
+    local exported=""
+    if exported="$(aws configure export-credentials --format env-no-export 2>/dev/null)"; then
+      key_id="$(awk -F= '$1=="AWS_ACCESS_KEY_ID"{print substr($0, index($0,$2))}' <<<"$exported" | tail -n 1)"
+      secret_key="$(awk -F= '$1=="AWS_SECRET_ACCESS_KEY"{print substr($0, index($0,$2))}' <<<"$exported" | tail -n 1)"
+      session_token="$(awk -F= '$1=="AWS_SESSION_TOKEN"{print substr($0, index($0,$2))}' <<<"$exported" | tail -n 1)"
+    fi
+  fi
+
+  if [[ -z "$key_id" || -z "$secret_key" ]]; then
+    key_id="$(aws configure get aws_access_key_id 2>/dev/null || true)"
+    secret_key="$(aws configure get aws_secret_access_key 2>/dev/null || true)"
+    session_token="$(aws configure get aws_session_token 2>/dev/null || true)"
+  fi
+
+  if [[ -n "$key_id" && -n "$secret_key" ]]; then
+    set_env_val "AWS_GRAFANA_ROLE_ARN" "$role_arn"
+    set_env_val "AWS_ACCESS_KEY_ID" "$key_id"
+    set_env_val "AWS_SECRET_ACCESS_KEY" "$secret_key"
+    set_env_val "AWS_SESSION_TOKEN" "$session_token"
+    log_ok "AWS CloudWatch 자격 증명을 onprem-MT/.env에 자동 반영했습니다."
+  else
+    log_warn "AWS CLI 자격 증명이 없어 AWS CloudWatch 환경변수는 비워둡니다. (aws configure 후 재실행 가능)"
+  fi
+}
+
 usage() {
   cat <<'EOF'
 사용법: sudo bash up-monitoring.sh [명령어] [인자]
   (기본 명령어는 up이며, Grafana 관리자 비밀번호가 미설정이면 입력 프롬프트가 표시됩니다.
-   GRAFANA_ADMIN_PASSWORD 환경변수로도 전달 가능합니다.)
+   GRAFANA_ADMIN_PASSWORD 환경변수로도 전달 가능하며, AWS CLI 자격 증명과 복제 하트비트 루프가 자동으로 반영·실행됩니다.)
 
 명령어:
-  up (기본값)        관리자 비밀번호 확인 후 모니터링 스택 기동
-  down               모니터링 스택 중지 및 컨테이너 제거 (볼륨 유지)
+  up (기본값)        관리자 비밀번호·AWS 자격 증명 확인 후 모니터링 스택 및 복제 하트비트 기동
+  down               복제 하트비트 및 모니터링 스택 중지/제거 (볼륨 유지)
   restart [서비스]   전체 또는 특정 서비스 재시작
   status             컨테이너 상태 및 접속 URL 확인
   logs [서비스]      실시간 로그 확인
@@ -153,6 +203,7 @@ main() {
     up|start)
       log_info "=== 온프레미스 모니터링 (Grafana·Prometheus·Loki·Alloy) 기동 ==="
       ensure_grafana_admin_password
+      sync_aws_credentials
       bash "$RUN_SCRIPT" up "$@"
       ;;
     *)
