@@ -32,7 +32,7 @@ resource "aws_lambda_function" "lambda" {
   layers           = [aws_lambda_layer_version.common_dependencies.arn]
 
   # Concurrency configuration
-  reserved_concurrent_executions = each.value.reserved_concurrent_executions
+  # reserved_concurrent_executions = each.value.reserved_concurrent_executions
 
   # Database connection configuration
   dynamic "environment" {

@@ -51,7 +51,7 @@ module "db" {
   db_password                 = var.db_password
   skip_final_snapshot         = var.environment != "prod"
   replication_host            = var.db_replication_host
-  db_init_source_dir          = "${local.build_dir}/db-init"
+  db_init_package_path        = "${local.build_dir}/db-init.zip"
   vpc_id                      = module.vpc.vpc_id
   endpoint_security_group_id  = module.vpc.endpoint_security_group_id
 

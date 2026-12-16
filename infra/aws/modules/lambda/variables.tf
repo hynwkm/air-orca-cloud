@@ -14,11 +14,11 @@ variable "runtime" {
 variable "functions" {
   description = "Configuration for lambda functions"
   type = map(object({
-    handler                        = string
-    deployment_package             = string
-    reserved_concurrent_executions = optional(number, -1)
-    timeout                        = optional(number, 60)
-    memory_size                    = optional(number, 1024)
+    handler            = string
+    deployment_package = string
+    # reserved_concurrent_executions = optional(number, -1)
+    timeout     = optional(number, 60)
+    memory_size = optional(number, 1024)
   }))
 }
 
