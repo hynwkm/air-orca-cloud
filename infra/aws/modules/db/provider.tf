@@ -9,5 +9,9 @@ terraform {
     archive = {
       source = "hashicorp/archive"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
+    }
   }
 }

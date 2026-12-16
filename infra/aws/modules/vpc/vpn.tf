@@ -18,6 +18,12 @@ resource "aws_customer_gateway" "onprem" {
     Name = "${var.project_name}-onprem-cgw"
   }
 
+  lifecycle {
+    precondition {
+      condition     = trimspace(var.customer_gateway_public_ip) != ""
+      error_message = "enable_vpn=true일 때는 customer_gateway_public_ip에 온프레미스 공인 IPv4 주소를 입력해야 합니다."
+    }
+  }
 }
 
 # 단일 VPC와 온프레미스 간 IPsec VPN 연결(기본 2개 터널). 정적 라우팅을 사용한다.

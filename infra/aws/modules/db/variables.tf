@@ -60,7 +60,6 @@ variable "db_init_package_path" {
   type        = string
 }
 
-
 variable "replication_host" {
   description = "Exact IPv4 source address Aurora sees for the on-premises replica"
   type        = string

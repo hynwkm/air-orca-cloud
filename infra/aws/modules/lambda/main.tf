@@ -12,6 +12,7 @@ locals {
 #trivy:ignore:AWS-0066
 resource "aws_lambda_function" "lambda" {
   #checkov:skip=CKV_AWS_50: Lambda X-Ray tracing excluded from initial implementation
+  #checkov:skip=CKV_AWS_115:계정의 동시 실행 용량 제한으로 예약 동시 실행 설정이 불가능함.
   #checkov:skip=CKV_AWS_116: Synchronous API Gateway Lambdas do not require DLQs
   #checkov:skip=CKV_AWS_272: Code signing planned for future CI/CD security improvements
   #checkov:skip=CKV_AWS_173: Environment variables contain no secret values
@@ -63,7 +64,12 @@ resource "aws_lambda_function" "lambda" {
   }
 
   depends_on = [
-    aws_cloudwatch_log_group.lambda
+    aws_cloudwatch_log_group.lambda,
+    aws_iam_role_policy_attachment.search_flights,
+    aws_iam_role_policy_attachment.get_seat_availability,
+    aws_iam_role_policy_attachment.create_reservation,
+    aws_iam_role_policy_attachment.process_reservation,
+    aws_iam_role_policy_attachment.handle_payment_logs
   ]
 }
 

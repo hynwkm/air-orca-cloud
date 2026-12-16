@@ -80,6 +80,7 @@ resource "aws_iam_role_policy_attachment" "db_init" {
 
 resource "aws_lambda_function" "db_init" {
   #checkov:skip=CKV_AWS_50:X-Ray tracing excluded from initial implementation, matching application Lambdas
+  #checkov:skip=CKV_AWS_115:계정의 동시 실행 용량 제한으로 예약 동시 실행 설정이 불가능함.
   #checkov:skip=CKV_AWS_116:Terraform invokes synchronously; failures are returned to apply, not an async queue
   #checkov:skip=CKV_AWS_173:Environment contains endpoint addresses and secret ARNs, never secret values
   #checkov:skip=CKV_AWS_272:Code signing deferred until a signing pipeline exists, matching application Lambdas
@@ -133,6 +134,7 @@ resource "aws_lambda_invocation" "db_init" {
   }
 
   depends_on = [
+    aws_rds_cluster_instance.first,
     aws_rds_cluster_instance.second,
     aws_vpc_security_group_ingress_rule.db_init_to_aurora,
     aws_vpc_security_group_ingress_rule.db_init_to_secrets
