@@ -17,6 +17,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GetSeatAvailabilityHandlerTest {
+
     private static APIGatewayProxyRequestEvent request(String id) {
         return new APIGatewayProxyRequestEvent().withPathParameters(Map.of("flight_id", id));
     }
@@ -42,7 +43,7 @@ class GetSeatAvailabilityHandlerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "", " ", "0", "-1", "+1", "2.5", "12A", "1 OR 1=1", "9223372036854775808" })
+    @ValueSource(strings = {"", " ", "0", "-1", "+1", "2.5", "12A", "1 OR 1=1", "9223372036854775808"})
     void rejectsInvalidId(String id) {
         assertError(noDatabase.handleRequest(request(id), null), 400, "INVALID_INPUT");
     }

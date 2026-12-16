@@ -93,8 +93,7 @@ resource "aws_rds_cluster" "db" {
   # ===== 여기까지 추가 =====
 
 
-  skip_final_snapshot       = var.skip_final_snapshot
-  final_snapshot_identifier = var.skip_final_snapshot ? null : "air-orca-final"
+  skip_final_snapshot = true
 }
 
 # Writer / 조회와 예약 변경 처리
