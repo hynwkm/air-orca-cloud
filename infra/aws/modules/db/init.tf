@@ -91,7 +91,7 @@ resource "aws_lambda_function" "db_init" {
   memory_size   = 256
 
   # Only one deployment-time initializer may execute at a time.
-  reserved_concurrent_executions = 1
+  # reserved_concurrent_executions = 1
 
   filename         = var.db_init_package_path
   source_code_hash = filebase64sha256(var.db_init_package_path)
