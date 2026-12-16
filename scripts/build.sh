@@ -146,6 +146,13 @@ build_db_init() (
 		echo "ERROR: Failed to install DB initialization package" >&2
 		exit 1
 	fi
+	# Create the DB initialization deployment ZIP.
+	(
+		cd "$BUILD_DIR/db-init"
+		zip -qr "$BUILD_DIR/db-init.zip" .
+	)
+
+	echo "    Created: $BUILD_DIR/db-init.zip"
 
 	echo "    Created: $BUILD_DIR/db-init"
 )
