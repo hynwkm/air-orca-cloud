@@ -206,6 +206,7 @@ start_replication_heartbeat() {
 		return 0
 	fi
 
+	# shellcheck disable=SC2016
 	AURORA_EP="$aurora_ep" HEARTBEAT_MYSQL_PWD="$admin_pw" nohup bash -c '
 		trap "exit 0" TERM INT
 		while true; do
