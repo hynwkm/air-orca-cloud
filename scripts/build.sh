@@ -4,6 +4,11 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_DIR="$ROOT_DIR/app"
 BUILD_DIR="$ROOT_DIR/build"
+DB_INIT_ONLY=false
+
+if [[ "${1:-}" == "--db-init-only" ]]; then
+	DB_INIT_ONLY=true
+fi
 
 FUNCTIONS=(
 	create_reservation
@@ -13,12 +18,14 @@ FUNCTIONS=(
 	handle_payment
 )
 
-for command_name in java mvn javac jar; do
-	if ! command -v "$command_name" >/dev/null 2>&1; then
-		echo "ERROR: Required command not found: $command_name" >&2
-		exit 1
-	fi
-done
+if [[ "$DB_INIT_ONLY" == false ]]; then
+	for command_name in java mvn javac jar; do
+		if ! command -v "$command_name" >/dev/null 2>&1; then
+			echo "ERROR: Required command not found: $command_name" >&2
+			exit 1
+		fi
+	done
+fi
 
 mkdir -p "$BUILD_DIR"
 
@@ -150,35 +157,37 @@ build_db_init() (
 	echo "    Created: $BUILD_DIR/db-init"
 )
 
-# Build the shared Lambda layer.
-build_maven_project layer
+if [[ "$DB_INIT_ONLY" == false ]]; then
+	# Build the shared Lambda layer.
+	build_maven_project layer
 
-LAYER_PACKAGE="$BUILD_DIR/common-layer.zip"
+	LAYER_PACKAGE="$BUILD_DIR/common-layer.zip"
 
-if [[ ! -f "$LAYER_PACKAGE" ]]; then
-	echo "ERROR: Expected layer ZIP was not produced: $LAYER_PACKAGE" >&2
-	exit 1
-fi
-
-echo "    Created: $LAYER_PACKAGE"
-
-# Build Lambda functions.
-for project in "${FUNCTIONS[@]}"; do
-	build_maven_project "$project"
-
-	OUTPUT_NAME="${project//_/-}.jar"
-	OUTPUT_FILE="$BUILD_DIR/$OUTPUT_NAME"
-
-	if [[ ! -f "$OUTPUT_FILE" ]]; then
-		echo "ERROR: Expected JAR was not produced: $OUTPUT_FILE" >&2
+	if [[ ! -f "$LAYER_PACKAGE" ]]; then
+		echo "ERROR: Expected layer ZIP was not produced: $LAYER_PACKAGE" >&2
 		exit 1
 	fi
 
-	echo "    Created: $OUTPUT_FILE"
-done
+	echo "    Created: $LAYER_PACKAGE"
 
-# Build the Cognito Pre Sign-up Lambda.
-build_pre_sign_up
+	# Build Lambda functions.
+	for project in "${FUNCTIONS[@]}"; do
+		build_maven_project "$project"
+
+		OUTPUT_NAME="${project//_/-}.jar"
+		OUTPUT_FILE="$BUILD_DIR/$OUTPUT_NAME"
+
+		if [[ ! -f "$OUTPUT_FILE" ]]; then
+			echo "ERROR: Expected JAR was not produced: $OUTPUT_FILE" >&2
+			exit 1
+		fi
+
+		echo "    Created: $OUTPUT_FILE"
+	done
+
+	# Build the Cognito Pre Sign-up Lambda.
+	build_pre_sign_up
+fi
 
 # Build the Python DB initialization Lambda.
 build_db_init

@@ -19,7 +19,7 @@ resource "aws_cloudfront_distribution" "edge" {
   default_root_object = "index.html"
   price_class         = "PriceClass_All"
   http_version        = "http2and3"
-  wait_for_deployment = true
+  wait_for_deployment = false
 
   aliases    = var.domain_name == "" ? [] : [var.domain_name]
   web_acl_id = var.waf_web_acl_arn

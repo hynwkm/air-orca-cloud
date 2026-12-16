@@ -93,7 +93,8 @@ resource "aws_rds_cluster" "db" {
   # ===== 여기까지 추가 =====
 
 
-  final_snapshot_identifier = "air-orca-final"
+  skip_final_snapshot       = var.skip_final_snapshot
+  final_snapshot_identifier = var.skip_final_snapshot ? null : "air-orca-final"
 }
 
 # Writer / 조회와 예약 변경 처리
@@ -133,10 +134,6 @@ resource "aws_rds_cluster_instance" "second" {
   publicly_accessible = false
 
   auto_minor_version_upgrade = true # 자동 업데이트
-
-
-  # 첫 번째 인스턴스가 만들어진 뒤 생성
-  depends_on = [aws_rds_cluster_instance.first]
 }
 
 

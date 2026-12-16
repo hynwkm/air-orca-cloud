@@ -15,14 +15,13 @@ locals {
 }
 
 resource "terraform_data" "db_init_build" {
-  # Prepare every apply, including on a fresh PC or after deleting build/.
-  # This does not invoke the database initializer on unchanged source.
-  triggers_replace = [timestamp()]
+  # Rebuild only when db-init sources or schema/seed files change.
+  triggers_replace = [local.db_init_source_hash]
 
   provisioner "local-exec" {
     working_dir = "${local.db_init_repo_root}/scripts"
     interpreter = var.db_init_build_interpreter
-    command     = "bash build.sh"
+    command     = "bash build.sh --db-init-only"
   }
 }
 
@@ -128,8 +127,7 @@ resource "aws_lambda_function" "db_init" {
   timeout       = 180
   memory_size   = 256
 
-  # Only one deployment-time initializer may execute at a time.
-  reserved_concurrent_executions = 1
+  # Only one deployment-time initializer may execute at a time (invoked synchronously by Terraform).
 
   filename         = data.archive_file.db_init.output_path
   source_code_hash = data.archive_file.db_init.output_base64sha256
@@ -172,6 +170,7 @@ resource "aws_lambda_invocation" "db_init" {
   }
 
   depends_on = [
+    aws_rds_cluster_instance.first,
     aws_rds_cluster_instance.second,
     aws_vpc_security_group_ingress_rule.db_init_to_aurora,
     aws_vpc_security_group_ingress_rule.db_init_to_secrets

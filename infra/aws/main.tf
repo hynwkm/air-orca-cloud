@@ -49,6 +49,7 @@ module "db" {
   aurora_security_group_id    = module.vpc.aurora_security_group_id
   rds_proxy_security_group_id = module.vpc.rds_proxy_security_group_id
   db_password                 = var.db_password
+  skip_final_snapshot         = var.environment != "prod"
   replication_host            = var.db_replication_host
   db_init_source_dir          = "${local.build_dir}/db-init"
   vpc_id                      = module.vpc.vpc_id

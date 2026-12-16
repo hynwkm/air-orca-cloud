@@ -35,7 +35,7 @@ resource "aws_iam_role_policy" "search_flights" {
 
 resource "aws_iam_role_policy_attachment" "search_flights" {
   role       = aws_iam_role.search_flights.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 # IAM Role for Get Seat Availability Function
@@ -75,7 +75,7 @@ resource "aws_iam_role_policy" "get_seat_availability" {
 
 resource "aws_iam_role_policy_attachment" "get_seat_availability" {
   role       = aws_iam_role.get_seat_availability.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 # IAM Role for Create Reservation Function
@@ -118,7 +118,7 @@ resource "aws_iam_role_policy" "create_reservation" {
 
 resource "aws_iam_role_policy_attachment" "create_reservation" {
   role       = aws_iam_role.create_reservation.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 # IAM Role for Process Reservation Function
@@ -173,7 +173,7 @@ resource "aws_iam_role_policy" "process_reservation" {
 
 resource "aws_iam_role_policy_attachment" "process_reservation" {
   role       = aws_iam_role.process_reservation.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
 
 # IAM Role for Invoke Payment Function
@@ -213,5 +213,5 @@ resource "aws_iam_role_policy" "handle_payment" {
 
 resource "aws_iam_role_policy_attachment" "handle_payment_logs" {
   role       = aws_iam_role.handle_payment.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }

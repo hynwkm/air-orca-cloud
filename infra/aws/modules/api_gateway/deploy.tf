@@ -70,6 +70,8 @@ resource "aws_api_gateway_stage" "airline" {
       responseLength = "$context.responseLength"
     })
   }
+
+  depends_on = [aws_api_gateway_account.airline]
 }
 
 resource "aws_api_gateway_method_settings" "airline" {

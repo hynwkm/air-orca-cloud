@@ -23,11 +23,10 @@ resource "aws_db_proxy" "orca" {
     }
   }
 
-  # 이후 Proxy 생성
+  # 이후 Proxy 생성 (Secrets Manager 및 IAM 준비 후 Aurora와 병렬 프로비저닝)
   depends_on = [
     aws_secretsmanager_secret_version.app, # 보안 암호 값 저장 완료
-    aws_iam_role_policy.read_secrets,      # IAM 조회 권한 설정 완료
-    aws_lambda_invocation.db_init          # 실제 DB 사용자 및 테이블 생성 완료
+    aws_iam_role_policy.read_secrets       # IAM 조회 권한 설정 완료
   ]
 }
 
@@ -38,8 +37,11 @@ resource "aws_db_proxy_target" "aurora" {
   target_group_name     = "default"                             # 기본 대상 그룹
   db_cluster_identifier = aws_rds_cluster.db.cluster_identifier # air-orca-cluster
 
-  # second cluster 생성 대기
-  depends_on = [aws_rds_cluster_instance.second]
+  # Aurora 두 인스턴스 생성 완료 대기
+  depends_on = [
+    aws_rds_cluster_instance.first,
+    aws_rds_cluster_instance.second
+  ]
 }
 
 

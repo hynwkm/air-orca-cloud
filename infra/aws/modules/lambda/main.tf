@@ -63,7 +63,12 @@ resource "aws_lambda_function" "lambda" {
   }
 
   depends_on = [
-    aws_cloudwatch_log_group.lambda
+    aws_cloudwatch_log_group.lambda,
+    aws_iam_role_policy_attachment.search_flights,
+    aws_iam_role_policy_attachment.get_seat_availability,
+    aws_iam_role_policy_attachment.create_reservation,
+    aws_iam_role_policy_attachment.process_reservation,
+    aws_iam_role_policy_attachment.handle_payment_logs
   ]
 }
 

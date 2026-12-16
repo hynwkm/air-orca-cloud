@@ -66,6 +66,12 @@ variable "db_init_build_interpreter" {
   default     = null
 }
 
+variable "skip_final_snapshot" {
+  description = "Skip final Aurora snapshot on destroy (recommended true for dev/lab)"
+  type        = bool
+  default     = true
+}
+
 variable "replication_host" {
   description = "Exact IPv4 source address Aurora sees for the on-premises replica"
   type        = string
