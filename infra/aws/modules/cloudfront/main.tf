@@ -6,6 +6,34 @@ resource "aws_cloudfront_origin_access_control" "s3" {
   signing_behavior                  = "always"
   signing_protocol                  = "sigv4"
 }
+
+resource "aws_cloudfront_response_headers_policy" "security" {
+  name = "${var.project_name}-security-headers"
+
+  security_headers_config {
+    content_type_options {
+      override = true
+    }
+
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = true
+      preload                    = false
+      override                   = true
+    }
+  }
+}
+
 # 사용자 요청을 S3 또는 API Gateway로 전달하는 CDN 배포
 resource "aws_cloudfront_distribution" "edge" {
   #checkov:skip=CKV2_AWS_47: WAF 관리형 Log4j 방어 규칙 및 모듈 연동 별도 검증
@@ -62,19 +90,14 @@ resource "aws_cloudfront_distribution" "edge" {
 
   # 별도 경로 규칙이 없는 요청은 기본적으로 S3로 전달
   default_cache_behavior {
-    target_origin_id = "frontend-s3"
-
-    # 사용자 HTTP 접속을 HTTPS로 전환
+    target_origin_id       = "frontend-s3"
     viewer_protocol_policy = "redirect-to-https"
 
     allowed_methods = ["GET", "HEAD"]
     cached_methods  = ["GET", "HEAD"]
 
-    # 정적 파일은 캐싱하여 반복 요청 시 응답 속도 향상
-    cache_policy_id = data.aws_cloudfront_cache_policy.static.id
-
-    # 응답에 보안 관련 HTTP 헤더 추가
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
+    cache_policy_id            = data.aws_cloudfront_cache_policy.static.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
 
     compress = true
   }
@@ -99,7 +122,7 @@ resource "aws_cloudfront_distribution" "edge" {
       # Host 헤더를 제외한 사용자 요청 정보를 원본에 전달
       origin_request_policy_id = data.aws_cloudfront_origin_request_policy.api.id
 
-      response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
       compress                   = true
     }
   }
