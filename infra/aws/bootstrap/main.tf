@@ -1,5 +1,21 @@
+data "aws_caller_identity" "current" {}
+
+variable "state_bucket_name" {
+  description = "S3 bucket name for Terraform state (leave empty for air-orca-terraform-state-<account_id>)"
+  type        = string
+  default     = ""
+}
+
+locals {
+  state_bucket_name = var.state_bucket_name != "" ? var.state_bucket_name : "air-orca-terraform-state-${data.aws_caller_identity.current.account_id}"
+}
+
 resource "aws_s3_bucket" "terraform_state" {
-  bucket = "air-orca-terraform-state"
+  bucket = local.state_bucket_name
+}
+
+output "state_bucket_name" {
+  value = aws_s3_bucket.terraform_state.bucket
 }
 
 resource "aws_s3_bucket_versioning" "terraform_state" {

@@ -14,6 +14,8 @@ ENV_EXAMPLE="$SCRIPT_DIR/.env.example"
 CERT_SCRIPT="$SCRIPT_DIR/scripts/gen-self-signed-cert.sh"
 CERT_FILE="$SCRIPT_DIR/nginx/certs/grafana.crt"
 KEY_FILE="$SCRIPT_DIR/nginx/certs/grafana.key"
+HEARTBEAT_PID_FILE="/tmp/air-orca-replication-heartbeat.pid"
+HEARTBEAT_LOG_FILE="/tmp/air-orca-replication-heartbeat.log"
 
 # 색상 정의 (터미널 출력용)
 if [[ -t 1 ]]; then
@@ -106,6 +108,132 @@ sync_db_monitor_password() {
 	fi
 }
 
+# AWS CLI 자격 증명을 .env(AWS_GRAFANA_ROLE_ARN, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)에 자동 반영
+sync_aws_credentials() {
+	if ! command -v aws >/dev/null 2>&1; then
+		warn "aws CLI를 찾을 수 없어 AWS CloudWatch 자격 증명 자동 설정을 건너뜁니다."
+		return 0
+	fi
+
+	local role_arn="${AWS_GRAFANA_ROLE_ARN:-$(get_env_val AWS_GRAFANA_ROLE_ARN "")}"
+	local key_id="" secret_key="" session_token=""
+
+	if [[ -n "$role_arn" ]]; then
+		local creds=""
+		if creds="$(aws sts assume-role \
+			--role-arn "$role_arn" \
+			--role-session-name "air-orca-grafana" \
+			--query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+			--output text 2>/dev/null)"; then
+			read -r key_id secret_key session_token <<<"$creds"
+		else
+			warn "AWS_GRAFANA_ROLE_ARN(${role_arn}) AssumeRole에 실패했습니다. 기본 자격 증명을 확인합니다."
+		fi
+	fi
+
+	if [[ -z "$key_id" || -z "$secret_key" ]]; then
+		local exported=""
+		if exported="$(aws configure export-credentials --format env-no-export 2>/dev/null)"; then
+			key_id="$(awk -F= '$1=="AWS_ACCESS_KEY_ID"{print substr($0, index($0,$2))}' <<<"$exported" | tail -n 1)"
+			secret_key="$(awk -F= '$1=="AWS_SECRET_ACCESS_KEY"{print substr($0, index($0,$2))}' <<<"$exported" | tail -n 1)"
+			session_token="$(awk -F= '$1=="AWS_SESSION_TOKEN"{print substr($0, index($0,$2))}' <<<"$exported" | tail -n 1)"
+		fi
+	fi
+
+	if [[ -z "$key_id" || -z "$secret_key" ]]; then
+		key_id="$(aws configure get aws_access_key_id 2>/dev/null || true)"
+		secret_key="$(aws configure get aws_secret_access_key 2>/dev/null || true)"
+		session_token="$(aws configure get aws_session_token 2>/dev/null || true)"
+	fi
+
+	if [[ -n "$key_id" && -n "$secret_key" ]]; then
+		set_env_val "AWS_GRAFANA_ROLE_ARN" "$role_arn"
+		set_env_val "AWS_ACCESS_KEY_ID" "$key_id"
+		set_env_val "AWS_SECRET_ACCESS_KEY" "$secret_key"
+		set_env_val "AWS_SESSION_TOKEN" "$session_token"
+		success "AWS CloudWatch 자격 증명을 .env에 자동으로 동기화했습니다."
+	else
+		warn "AWS CLI 자격 증명이 없어 AWS CloudWatch 환경변수는 비워둡니다."
+	fi
+}
+
+# Aurora 원본 replication_heartbeat(aurora-to-onprem) 5초 주기 자동 갱신 루프 시작
+start_replication_heartbeat() {
+	if [[ -f "$HEARTBEAT_PID_FILE" ]]; then
+		local existing_pid
+		existing_pid="$(cat "$HEARTBEAT_PID_FILE" 2>/dev/null || true)"
+		if [[ -n "$existing_pid" ]] && kill -0 "$existing_pid" 2>/dev/null; then
+			success "복제 하트비트(aurora-to-onprem)가 이미 실행 중입니다 (PID: ${existing_pid})."
+			return 0
+		fi
+		rm -f "$HEARTBEAT_PID_FILE"
+	fi
+
+	if ! docker ps --format '{{.Names}}' | grep -qx "mysql-replica"; then
+		warn "mysql-replica 컨테이너가 실행 중이 아니어서 복제 하트비트 자동 시작을 건너뜁니다."
+		return 0
+	fi
+
+	if ! command -v aws >/dev/null 2>&1; then
+		warn "aws CLI가 없어 복제 하트비트 자동 시작을 건너뜁니다."
+		return 0
+	fi
+
+	local aws_dir="$SCRIPT_DIR/../../aws"
+	local aurora_ep="${AURORA_WRITER_ENDPOINT:-}"
+	if [[ -z "$aurora_ep" ]] && command -v terraform >/dev/null 2>&1 && [[ -d "$aws_dir" ]]; then
+		aurora_ep="$(terraform -chdir="$aws_dir" output -raw aurora_writer_endpoint 2>/dev/null || true)"
+	fi
+	if [[ -z "$aurora_ep" || "$aurora_ep" == *"No outputs found"* ]]; then
+		warn "Aurora Writer 엔드포인트를 확인할 수 없어 복제 하트비트 자동 시작을 건너뜁니다."
+		return 0
+	fi
+
+	local secret_id secret_json admin_pw=""
+	secret_id="$(aws secretsmanager list-secrets --query "SecretList[?starts_with(Name, 'air-orca/bootstrap-admin-')].Name | [0]" --output text 2>/dev/null || true)"
+	if [[ -n "$secret_id" && "$secret_id" != "None" ]]; then
+		secret_json="$(aws secretsmanager get-secret-value --secret-id "$secret_id" --query SecretString --output text 2>/dev/null || true)"
+		if [[ -n "$secret_json" ]]; then
+			if command -v python3 >/dev/null 2>&1; then
+				admin_pw="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])' <<<"$secret_json" 2>/dev/null || true)"
+			elif command -v jq >/dev/null 2>&1; then
+				admin_pw="$(jq -r '.password // empty' <<<"$secret_json" 2>/dev/null || true)"
+			fi
+		fi
+	fi
+	if [[ -z "$admin_pw" ]]; then
+		warn "Aurora 관리자 비밀번호(bootstrap-admin)를 조회할 수 없어 복제 하트비트 자동 시작을 건너뜁니다."
+		return 0
+	fi
+
+	AURORA_EP="$aurora_ep" HEARTBEAT_MYSQL_PWD="$admin_pw" nohup bash -c '
+		trap "exit 0" TERM INT
+		while true; do
+			docker exec -e MYSQL_PWD="$HEARTBEAT_MYSQL_PWD" mysql-replica \
+				mysql -h "$AURORA_EP" -u orcaadmin --ssl-mode=REQUIRED -D airline \
+				-e "INSERT INTO replication_heartbeat (stream_id, sequence_no, source_at_utc) VALUES ('\''aurora-to-onprem'\'', 1, UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE sequence_no = sequence_no + 1, source_at_utc = UTC_TIMESTAMP(6);" \
+				>/dev/null 2>&1 || true
+			sleep 5
+		done
+	' >"$HEARTBEAT_LOG_FILE" 2>&1 &
+	local hb_pid=$!
+	echo "$hb_pid" >"$HEARTBEAT_PID_FILE"
+	success "복제 하트비트(aurora-to-onprem, 5초 주기)를 백그라운드에서 시작했습니다 (PID: ${hb_pid})."
+}
+
+# 백그라운드 복제 하트비트 루프 중지
+stop_replication_heartbeat() {
+	if [[ -f "$HEARTBEAT_PID_FILE" ]]; then
+		local existing_pid
+		existing_pid="$(cat "$HEARTBEAT_PID_FILE" 2>/dev/null || true)"
+		if [[ -n "$existing_pid" ]] && kill -0 "$existing_pid" 2>/dev/null; then
+			kill "$existing_pid" 2>/dev/null || true
+			success "복제 하트비트(aurora-to-onprem)를 중지했습니다 (PID: ${existing_pid})."
+		fi
+		rm -f "$HEARTBEAT_PID_FILE"
+	fi
+}
+
 # 1. 초기 환경 설정 (.env 생성 및 필수 변수 점검)
 cmd_init() {
 	info "환경 설정 파일(.env)을 점검합니다..."
@@ -124,6 +252,7 @@ cmd_init() {
 	fi
 
 	sync_db_monitor_password
+	sync_aws_credentials
 
 	local host_ip bind_ip admin_pw db_user db_pw db_addr db_name
 	host_ip="$(get_env_val MONITORING_HOST_IP "172.16.10.100")"
@@ -215,6 +344,7 @@ preflight_check() {
 	fi
 
 	sync_db_monitor_password
+	sync_aws_credentials
 
 	local admin_pw db_pw db_net
 	admin_pw="$(get_env_val GRAFANA_ADMIN_PASSWORD "")"
@@ -277,12 +407,15 @@ cmd_up() {
 		success "사용 완료된 mysqld-exporter/.my.cnf.example 파일을 삭제했습니다."
 	fi
 
+	start_replication_heartbeat
+
 	echo
 	cmd_status
 }
 
 # 4. 스택 중지 및 제거
 cmd_down() {
+	stop_replication_heartbeat
 	detect_compose
 	info "Air Orca 온프레미스 모니터링 스택을 중지하고 컨테이너를 제거합니다..."
 	"${COMPOSE_CMD[@]}" down
@@ -315,10 +448,20 @@ cmd_status() {
 	bind_ip="$(get_env_val NGINX_BIND_IP "127.0.0.1")"
 	cidr="$(get_env_val IT_TEAM_ALLOWED_CIDR "172.16.20.0/24")"
 
+	local hb_status="미실행"
+	if [[ -f "$HEARTBEAT_PID_FILE" ]]; then
+		local hb_pid
+		hb_pid="$(cat "$HEARTBEAT_PID_FILE" 2>/dev/null || true)"
+		if [[ -n "$hb_pid" ]] && kill -0 "$hb_pid" 2>/dev/null; then
+			hb_status="실행 중 (PID: ${hb_pid})"
+		fi
+	fi
+
 	echo
 	echo -e "${BOLD}=== 접속 안내 ===${NC}"
 	echo "  • Grafana URL   : https://${host_ip}:${port}/d/orca-onprem-db"
 	echo "  • Nginx 바인딩  : ${bind_ip}:${port} (허용 대역: ${cidr})"
+	echo "  • 복제 하트비트 : ${hb_status}"
 	if [[ "$bind_ip" == "127.0.0.1" ]]; then
 		warn "NGINX_BIND_IP가 127.0.0.1로 설정되어 있어 외부 VM 접속 시 .env에 NGINX_BIND_IP=0.0.0.0 또는 ${host_ip} 설정이 필요할 수 있습니다."
 	fi
