@@ -34,6 +34,11 @@ variable "db_password" {
   type        = string
   sensitive   = true
   ephemeral   = true
+
+  validation {
+    condition     = !can(regex("[[:cntrl:]]", var.db_password))
+    error_message = "Database password must not contain control characters."
+  }
 }
 
 variable "db_replication_host" {
