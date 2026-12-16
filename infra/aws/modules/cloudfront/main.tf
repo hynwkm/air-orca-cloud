@@ -8,6 +8,8 @@ resource "aws_cloudfront_origin_access_control" "s3" {
 }
 
 resource "aws_cloudfront_response_headers_policy" "security" {
+  #checkov:skip=CKV_AWS_259:HSTS preload requires external registration.4
+
   name = "${var.project_name}-security-headers"
 
   security_headers_config {
