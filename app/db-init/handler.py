@@ -166,9 +166,6 @@ def initialize(context):
             # Closing the connection releases GET_LOCK even on failure.
             validate_existing_accounts(cursor, replication_host)
             initialize_schema(cursor, context)
-            for sql in statements(ROOT / "seed.sql"):
-                check_time(context)
-                cursor.execute(sql)
             configure_users(cursor, accounts, replication_host, context)
     # No SQL, passwords, or secret payloads in logs or Terraform result/state.
     return {"status": "ok", "users": list(USERS)}

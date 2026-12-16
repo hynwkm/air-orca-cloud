@@ -77,8 +77,7 @@ build_db_init() (
 
 	for file in \
 		"$APP_DIR/db-init/handler.py" \
-		"$ROOT_DIR/schema.sql" \
-		"$ROOT_DIR/seed.sql"; do
+		"$ROOT_DIR/schema.sql"; do
 		if [[ ! -f "$file" ]]; then
 			echo "ERROR: Required DB initialization file not found: $file" >&2
 			exit 1
@@ -120,7 +119,7 @@ build_db_init() (
 	# Copy the Lambda handler and database initialization files.
 	cp "$APP_DIR/db-init/handler.py" "$tmp/package/"
 	cp -R "$APP_DIR/db-init/grants" "$tmp/package/"
-	cp "$ROOT_DIR/schema.sql" "$ROOT_DIR/seed.sql" "$tmp/package/"
+	cp "$ROOT_DIR/schema.sql" "$tmp/package/"
 
 	# Download the Amazon RDS CA certificate bundle.
 	curl -fsS --retry 3 \
