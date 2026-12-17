@@ -110,9 +110,7 @@
           "namespace": "AWS/Lambda",
           "metricName": "Errors",
           "dimensions": {
-            "FunctionName": [
-              "$lambda_function"
-            ]
+            "FunctionName": ["$lambda_function"]
           },
           "statistic": "Sum",
           "period": "60",
@@ -175,9 +173,7 @@
           "namespace": "AWS/Lambda",
           "metricName": "Throttles",
           "dimensions": {
-            "FunctionName": [
-              "$lambda_function"
-            ]
+            "FunctionName": ["$lambda_function"]
           },
           "statistic": "Sum",
           "period": "60",
@@ -240,9 +236,7 @@
           "namespace": "AWS/Lambda",
           "metricName": "Invocations",
           "dimensions": {
-            "FunctionName": [
-              "$lambda_function"
-            ]
+            "FunctionName": ["$lambda_function"]
           },
           "statistic": "Sum",
           "period": "60",
@@ -289,9 +283,7 @@
           "namespace": "AWS/SQS",
           "metricName": "ApproximateNumberOfMessagesVisible",
           "dimensions": {
-            "QueueName": [
-              "$booking_dlq"
-            ]
+            "QueueName": ["$booking_dlq"]
           },
           "statistic": "Maximum",
           "period": "60",
@@ -354,9 +346,7 @@
           "namespace": "AWS/SQS",
           "metricName": "ApproximateAgeOfOldestMessage",
           "dimensions": {
-            "QueueName": [
-              "$booking_queue"
-            ]
+            "QueueName": ["$booking_queue"]
           },
           "statistic": "Maximum",
           "period": "60",
@@ -436,12 +426,8 @@
           "namespace": "AWS/ApiGateway",
           "metricName": "5XXError",
           "dimensions": {
-            "ApiName": [
-              "$api_name"
-            ],
-            "Stage": [
-              "$api_stage"
-            ]
+            "ApiName": ["$api_name"],
+            "Stage": ["$api_stage"]
           },
           "statistic": "Sum",
           "period": "300",
@@ -462,12 +448,8 @@
           "namespace": "AWS/ApiGateway",
           "metricName": "Count",
           "dimensions": {
-            "ApiName": [
-              "$api_name"
-            ],
-            "Stage": [
-              "$api_stage"
-            ]
+            "ApiName": ["$api_name"],
+            "Stage": ["$api_stage"]
           },
           "statistic": "Sum",
           "period": "300",
@@ -549,12 +531,8 @@
           "namespace": "AWS/ApiGateway",
           "metricName": "Latency",
           "dimensions": {
-            "ApiName": [
-              "$api_name"
-            ],
-            "Stage": [
-              "$api_stage"
-            ]
+            "ApiName": ["$api_name"],
+            "Stage": ["$api_stage"]
           },
           "statistic": "p95",
           "period": "300",
