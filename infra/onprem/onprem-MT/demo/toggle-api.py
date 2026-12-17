@@ -19,13 +19,48 @@ HTML_PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Orca AWS 연결 제어</title>
 <style>
-  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #111217; color: #f4f5f7; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
-  .card { background: #181b1f; border: 1px solid #2c3235; border-radius: 14px; padding: 36px 40px; width: min(440px, 90vw); text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #111217;
+    color: #f4f5f7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .card {
+    background: #181b1f;
+    border: 1px solid #2c3235;
+    border-radius: 14px;
+    padding: 36px 40px;
+    width: min(440px, 90vw);
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  }
   h1 { margin: 0 0 24px; font-size: 20px; font-weight: 600; color: #d8d9da; }
-  .badge { font-size: 40px; font-weight: 800; padding: 24px 16px; border-radius: 12px; margin-bottom: 24px; transition: background 0.15s ease; }
+  .badge {
+    font-size: 40px;
+    font-weight: 800;
+    padding: 24px 16px;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    transition: background 0.15s ease;
+  }
   .ok { background: #299c46; color: #fff; }
   .cut { background: #e02f44; color: #fff; }
-  button { width: 100%; padding: 16px; font-size: 18px; font-weight: 700; border: 0; border-radius: 10px; cursor: pointer; background: #3274d9; color: #fff; transition: opacity 0.15s ease; }
+  button {
+    width: 100%;
+    padding: 16px;
+    font-size: 18px;
+    font-weight: 700;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+    background: #3274d9;
+    color: #fff;
+    transition: opacity 0.15s ease;
+  }
   button:disabled { opacity: 0.6; cursor: wait; }
   button:hover:not(:disabled) { opacity: 0.92; }
   .msg { margin-top: 16px; font-size: 13px; color: #9fa7b3; min-height: 18px; }
@@ -122,8 +157,16 @@ class ToggleHandler(BaseHTTPRequestHandler):
             return
         if path == "/demo/status":
             is_cut, out = current_status()
-            payload = {"cut": is_cut, "status": "CUT" if is_cut else "OK", "output": out}
-            self._send(200, json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+            payload = {
+                "cut": is_cut,
+                "status": "CUT" if is_cut else "OK",
+                "output": out,
+            }
+            self._send(
+                200,
+                json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                "application/json; charset=utf-8",
+            )
             return
         if path == "/demo/metrics":
             is_cut, _ = current_status()
@@ -161,7 +204,11 @@ def main():
     if not SCRIPT_PATH.exists():
         raise SystemExit(f"toggle-aws.sh not found: {SCRIPT_PATH}")
     server = ThreadingHTTPServer((BIND, PORT), ToggleHandler)
-    print(f"toggle-api listening on http://{BIND}:{PORT}/demo/ (script={SCRIPT_PATH})", flush=True)
+    print(
+        f"toggle-api listening on http://{BIND}:{PORT}/demo/ "
+        f"(script={SCRIPT_PATH})",
+        flush=True,
+    )
     server.serve_forever()
 
 
