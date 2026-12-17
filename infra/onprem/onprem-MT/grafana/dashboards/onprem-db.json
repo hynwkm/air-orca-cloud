@@ -4,7 +4,7 @@
   "schemaVersion": 39,
   "version": 1,
   "timezone": "browser",
-  "refresh": "15s",
+  "refresh": "2s",
   "time": {
     "from": "now-30m",
     "to": "now"
@@ -133,7 +133,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "onprem:mysql_replica_io_running",
+          "expr": "{job=\"onprem-mysql\", __name__=~\"mysql_slave_status_(slave|replica)_io_running\"}",
           "instant": true,
           "range": false
         }
