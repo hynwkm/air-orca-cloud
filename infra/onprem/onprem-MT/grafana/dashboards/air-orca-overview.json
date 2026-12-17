@@ -4,7 +4,7 @@
   "schemaVersion": 39,
   "version": 1,
   "timezone": "browser",
-  "refresh": "2s",
+  "refresh": "1s",
   "time": {
     "from": "now-30m",
     "to": "now"
@@ -70,13 +70,79 @@
   },
   "panels": [
     {
+      "id": 900,
+      "type": "row",
+      "title": "AWS 연결 상태 (시연용 실시간)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 901,
+      "type": "stat",
+      "title": "AWS 연결 상태 (즉시 반영)",
+      "description": "toggle-aws.sh 차단/복구 상태(airorca_aws_link_status)를 1초 주기로 수집합니다.",
+      "datasource": null,
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 24,
+        "h": 3
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "airorca_aws_link_status",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "미수집",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "연결 차단",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "연결 정상",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
       "id": 100,
       "type": "row",
       "title": "AWS 서비스 상태 (CloudWatch Seoul)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 4,
         "w": 24,
         "h": 1
       }
@@ -92,7 +158,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 1,
+        "y": 5,
         "w": 8,
         "h": 7
       },
@@ -157,7 +223,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 1,
+        "y": 5,
         "w": 8,
         "h": 7
       },
@@ -222,7 +288,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 1,
+        "y": 5,
         "w": 8,
         "h": 7
       },
@@ -291,7 +357,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 12,
         "w": 24,
         "h": 7
       },
@@ -401,7 +467,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 19,
         "w": 24,
         "h": 1
       }
@@ -414,7 +480,7 @@
       "datasource": null,
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -468,7 +534,7 @@
       "datasource": null,
       "gridPos": {
         "x": 6,
-        "y": 16,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -522,7 +588,7 @@
       "datasource": null,
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -576,7 +642,7 @@
       "datasource": null,
       "gridPos": {
         "x": 18,
-        "y": 16,
+        "y": 20,
         "w": 6,
         "h": 4
       },
@@ -630,7 +696,7 @@
       "description": "복제 상태에서 보고한 지연입니다 (주의: 30초 초과 1분, 심각: 60초 초과 1분).",
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 24,
         "w": 24,
         "h": 7
       },
@@ -684,7 +750,7 @@
       "description": "Grafana가 복제본에서 직접 조회합니다. 경과 시간에는 원본의 기록 주기와 복제 지연이 모두 포함됩니다. 원본이 아직 기록하지 않았다면 행이 없습니다.",
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 31,
         "w": 24,
         "h": 7
       },
@@ -712,7 +778,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 38,
         "w": 24,
         "h": 1
       }
@@ -725,7 +791,7 @@
       "datasource": null,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 39,
         "w": 6,
         "h": 4
       },
@@ -779,7 +845,7 @@
       "datasource": null,
       "gridPos": {
         "x": 6,
-        "y": 35,
+        "y": 39,
         "w": 6,
         "h": 4
       },
@@ -835,7 +901,7 @@
       "datasource": null,
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 39,
         "w": 6,
         "h": 4
       },
@@ -891,7 +957,7 @@
       "datasource": null,
       "gridPos": {
         "x": 18,
-        "y": 35,
+        "y": 39,
         "w": 6,
         "h": 4
       },
@@ -947,7 +1013,7 @@
       "datasource": null,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 43,
         "w": 12,
         "h": 7
       },
@@ -999,7 +1065,7 @@
       "datasource": null,
       "gridPos": {
         "x": 12,
-        "y": 39,
+        "y": 43,
         "w": 12,
         "h": 7
       },
@@ -1051,7 +1117,7 @@
       "datasource": null,
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 50,
         "w": 12,
         "h": 7
       },
@@ -1103,7 +1169,7 @@
       "datasource": null,
       "gridPos": {
         "x": 12,
-        "y": 46,
+        "y": 50,
         "w": 12,
         "h": 7
       },
@@ -1140,7 +1206,7 @@
       "datasource": null,
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 57,
         "w": 24,
         "h": 7
       },
