@@ -29,7 +29,7 @@ groups:
           severity: warning
         annotations:
           summary: "온프레미스 VM CPU 사용률 75% 이상 (주의)"
-          description: "현재 CPU 사용률: {{ printf \"%.1f\" $value }}%"
+          description: '현재 CPU 사용률: {{ printf "%.1f" $value }}%'
 
       - alert: OnPremVmCpuCritical
         expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) >= 90
@@ -38,7 +38,7 @@ groups:
           severity: critical
         annotations:
           summary: "온프레미스 VM CPU 사용률 90% 이상 (심각)"
-          description: "현재 CPU 사용률: {{ printf \"%.1f\" $value }}%"
+          description: '현재 CPU 사용률: {{ printf "%.1f" $value }}%'
 
       # 3. VM 메모리 사용률 (80% 이상 10분 -> 주의, 90% 이상 5분 -> 심각)
       - alert: OnPremVmMemoryWarning
@@ -48,7 +48,7 @@ groups:
           severity: warning
         annotations:
           summary: "온프레미스 VM 메모리 사용률 80% 이상 (주의)"
-          description: "현재 메모리 사용률: {{ printf \"%.1f\" $value }}%"
+          description: '현재 메모리 사용률: {{ printf "%.1f" $value }}%'
 
       - alert: OnPremVmMemoryCritical
         expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 >= 90
@@ -57,7 +57,7 @@ groups:
           severity: critical
         annotations:
           summary: "온프레미스 VM 메모리 사용률 90% 이상 (심각)"
-          description: "현재 메모리 사용률: {{ printf \"%.1f\" $value }}%"
+          description: '현재 메모리 사용률: {{ printf "%.1f" $value }}%'
 
       # 4. DB 디스크 사용률 (80% -> 주의, 90% -> 심각, 각 5분)
       - alert: OnPremDbDiskWarning
@@ -67,7 +67,7 @@ groups:
           severity: warning
         annotations:
           summary: "온프레미스 디스크 사용률 80% 이상 (주의): {{ $labels.mountpoint }}"
-          description: "현재 디스크 사용률: {{ printf \"%.1f\" $value }}%"
+          description: '현재 디스크 사용률: {{ printf "%.1f" $value }}%'
 
       - alert: OnPremDbDiskCritical
         expr: (1 - (node_filesystem_avail_bytes{mountpoint=~"/|/srv/mysql-data"} / node_filesystem_size_bytes{mountpoint=~"/|/srv/mysql-data"})) * 100 >= 90
@@ -76,7 +76,7 @@ groups:
           severity: critical
         annotations:
           summary: "온프레미스 디스크 사용률 90% 이상 (심각): {{ $labels.mountpoint }}"
-          description: "현재 디스크 사용률: {{ printf \"%.1f\" $value }}%"
+          description: '현재 디스크 사용률: {{ printf "%.1f" $value }}%'
 
       # 같은 그룹에서 연결 상태를 먼저 계산해 DB 장애와 복제 장애를 구분한다.
       - record: onprem:mysql_connected
