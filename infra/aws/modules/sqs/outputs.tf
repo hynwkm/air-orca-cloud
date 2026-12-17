@@ -5,5 +5,5 @@ output "reservation_queue_arn" {
 }
 output "reservation_queue_url" {
   description = "Reservation FIFO queue URL"
-  value       = aws_sqs_queue.reservation.url
+  value       = aws_sqs_queue.reservation_queue.url
 }
