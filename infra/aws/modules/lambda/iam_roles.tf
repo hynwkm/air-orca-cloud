@@ -215,3 +215,50 @@ resource "aws_iam_role_policy_attachment" "handle_payment_logs" {
   role       = aws_iam_role.handle_payment.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
 }
+
+
+# IAM Role for Get Booking Request Function
+
+resource "aws_iam_role" "get_booking_request" {
+  name = "${var.project_name}-get-booking-request-lambda-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "sts:AssumeRole"
+        Principal = {
+          Service = "lambda.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "get_booking_request" {
+  name = "${var.project_name}-get-booking-request-policy"
+  role = aws_iam_role.get_booking_request.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = var.db_connections["get_booking_request"].secret_arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "get_booking_request" {
+  role       = aws_iam_role.get_booking_request.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+}
+
+
+resource "aws_iam_role_policy_attachment" "create_reservation_logs" {
+  role       = aws_iam_role.create_reservation.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}

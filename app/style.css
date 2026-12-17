@@ -390,6 +390,19 @@ table {
   white-space: pre-line;
 }
 
+.status.receipt {
+  padding: 20px;
+  border: 1px solid #b6d8eb;
+  border-radius: 12px;
+  background: #f2f9fd;
+  color: var(--navy);
+}
+
+.status.receipt h3 {
+  margin: 0 0 8px;
+  color: var(--blue);
+}
+
 .error {
   color: #a12e2e;
   background: #fff0f0;
@@ -467,60 +480,6 @@ table {
   font-style: normal;
   color: var(--blue);
   font-weight: bold;
-}
-
-.route-guide {
-  margin-top: 18px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #f8fbfd;
-  padding: 18px;
-}
-
-.route-guide h3 {
-  margin: 0 0 10px;
-  font-size: 19px;
-  color: var(--navy);
-}
-
-.route-guide p {
-  margin: 0 0 12px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.route-list {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-.route-item {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px;
-}
-
-.route-item strong {
-  display: block;
-  font-size: 16px;
-  color: var(--navy);
-}
-
-.route-item span {
-  display: block;
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: 5px;
-}
-
-.route-item em {
-  display: block;
-  font-style: normal;
-  margin-top: 7px;
-  color: var(--blue);
-  font-weight: 700;
 }
 
 .services {
@@ -623,6 +582,7 @@ table {
 
 .seat-footer {
   justify-content: space-between;
+  margin-top: 16px;
 }
 
 #passenger-section {
@@ -720,6 +680,7 @@ table {
   font-size: 24px;
   font-weight: 700;
   letter-spacing: 0.12em;
+  margin: 6px 0 10px;
 }
 
 .receipt-actions,
@@ -762,6 +723,37 @@ table {
   word-break: keep-all;
 }
 
+#seat-meta {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 12px;
+}
+
+#seat-summary {
+  margin: 12px 0;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.seat-msg {
+  margin-top: 12px;
+  color: #a12e2e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#flight-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+
+#flight-cards h3 {
+  margin: 8px 0 2px;
+}
+
 .seat-panel,
 .reservation-card {
   border-top: 1px solid var(--line);
@@ -789,6 +781,11 @@ table {
   border-radius: 12px;
   cursor: pointer;
   accent-color: var(--blue);
+}
+
+.flight-card.sold {
+  background: #fafbfc;
+  opacity: 0.72;
 }
 
 .flight-card:has(:checked) {
@@ -830,7 +827,7 @@ table {
 
 #flight-cards .secondary-btn {
   display: block;
-  margin: 6px 0 18px auto;
+  margin: -2px 0 8px auto;
 }
 
 .dialog {
@@ -1020,8 +1017,7 @@ table {
     flex-direction: column;
   }
 
-  .destinations,
-  .route-list {
+  .destinations {
     grid-template-columns: 1fr;
   }
 

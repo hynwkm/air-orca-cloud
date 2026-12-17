@@ -1,26 +1,29 @@
-/* 결제 Lambda가 보낸 예약 요청을 검증하고 SQS FIFO 큐에 전달하는 Lambda */
 package com.airorca;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.HashSet;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.TreeSet;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
+import com.airorca.common.ApiResponse;
+import com.airorca.common.AuthUtils;
 import com.airorca.common.JsonUtils;
 import com.airorca.common.RequestHashUtils;
+import com.airorca.common.dto.ReservationApiRequest;
+import com.airorca.common.dto.ReservationEvent;
+import com.airorca.common.dto.ReservationEvent.EventType;
 import com.airorca.common.dto.ReservationRequest;
+import com.airorca.common.exception.AuthenticationException;
 import com.amazonaws.services.lambda.runtime.Context;
-import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.amazonaws.services.lambda.runtime.RequestHandler;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 
 import software.amazon.awssdk.retries.StandardRetryStrategy;
 import software.amazon.awssdk.services.sqs.SqsClient;
@@ -32,178 +35,288 @@ import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
  * Create Reservation Handler
  * ============================================================
  *
- * 역할 - 승객과 구간별 좌석 배정을 확인하고 예약 내용으로 해시를 다시 계산해 비교한다. - SQS 전송에 성공하면 결제 Lambda에
- * ACCEPTED와 메시지 ID를 돌려준다.
+ * 역할: - API Gateway 예약 요청 수신 - Cognito 인증 사용자 식별 - 예약 데이터 검증 및 요청 해시 생성 - SQS
+ * FIFO에 예약 이벤트 전달
  *
- * 구현 정책 - 접수 단계에서는 좌석을 확정하지 않는다. 예약 처리 Lambda가 큐에서 요청을 읽어 확정한다.
+ * 구현 정책: - 접수 단계에서는 좌석을 확정하지 않는다. - 실제 예약 처리는 Process Reservation이 담당한다.
  */
-public class CreateReservationHandler implements RequestStreamHandler {
-    // ========================================================
-    // 1. 요청 해시 형식과 SQS 전송 설정
-    // ========================================================
+public class CreateReservationHandler implements
+        RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
 
-    private static final Pattern HASH_HEX = Pattern.compile("[0-9a-f]{64}");
-
+    // ========================================================
+    // 1. SQS 전송 설정
+    // ========================================================
     private final String queueUrl;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final Function<SendMessageRequest, SendMessageResponse> sendMessage;
 
     public CreateReservationHandler() {
-        this(System.getenv("SQS_QUEUE_URL"), request -> SqsHolder.CLIENT.sendMessage(request));
+        this(
+                System.getenv("RESERVATION_QUEUE_URL"),
+                request -> SqsHolder.CLIENT.sendMessage(request)
+        );
     }
 
-    // 테스트에서는 실제 큐에 접근하지 않고 전송할 메시지와 응답만 확인한다.
-    CreateReservationHandler(String queueUrl, Function<SendMessageRequest, SendMessageResponse> sendMessage) {
+    // 테스트에서는 실제 SQS에 접근하지 않고 전송 요청을 확인한다.
+    CreateReservationHandler(
+            String queueUrl,
+            Function<SendMessageRequest, SendMessageResponse> sendMessage) {
+
         this.queueUrl = queueUrl;
         this.sendMessage = sendMessage;
     }
 
-    // 실행 환경마다 클라이언트를 재사용하고 Lambda 제한 시간(10초) 안에 재시도를 마친다.
+    // Lambda 실행 환경에서 SQS 클라이언트를 재사용한다.
     private static class SqsHolder {
 
         private static final SqsClient CLIENT = SqsClient.builder()
                 .overrideConfiguration(
-                        config -> config.retryStrategy(StandardRetryStrategy.builder().maxAttempts(2).build())
-                                .apiCallAttemptTimeout(Duration.ofSeconds(2)).apiCallTimeout(Duration.ofSeconds(6)))
+                        config -> config.retryStrategy(
+                                StandardRetryStrategy.builder()
+                                        .maxAttempts(2)
+                                        .build()
+                        )
+                                .apiCallAttemptTimeout(Duration.ofSeconds(2))
+                                .apiCallTimeout(Duration.ofSeconds(6))
+                )
                 .build();
     }
 
     // ========================================================
-    // 2. 결제 Lambda와 주고받는 JSON 처리
+    // 2. API Gateway 요청 처리
     // ========================================================
     @Override
-    public void handleRequest(InputStream input, OutputStream output, Context context) throws IOException {
-        // 결제 Lambda가 인증 후 직접 전달한 JSON을 공통 snake_case 규칙으로 읽고 쓴다.
-        var result = submit(new String(input.readAllBytes(), UTF_8));
-        output.write(JsonUtils.toJson(result).getBytes(UTF_8));
+    public APIGatewayProxyResponseEvent handleRequest(
+            APIGatewayProxyRequestEvent event,
+            Context context) {
+
+        String cognitoSub;
+
+        // Cognito Authorizer에서 인증된 사용자 식별자를 가져온다.
+        try {
+            cognitoSub = AuthUtils.getCognitoSub(event);
+
+        } catch (AuthenticationException invalidAuth) {
+            return ApiResponse.error(
+                    401,
+                    "UNAUTHORIZED",
+                    "인증 정보를 확인해 주세요."
+            );
+        }
+
+        // 요청 Body 확인
+        if (event.getBody() == null || event.getBody().isBlank()) {
+            return ApiResponse.error(
+                    400,
+                    "INVALID_INPUT",
+                    "예약 요청 정보를 확인해 주세요."
+            );
+        }
+
+        String body = event.getBody();
+
+        // API Gateway가 Body를 Base64로 전달한 경우 디코딩한다.
+        try {
+            if (Boolean.TRUE.equals(event.getIsBase64Encoded())) {
+                body = new String(
+                        Base64.getDecoder().decode(body),
+                        UTF_8
+                );
+            }
+        } catch (IllegalArgumentException invalidEncoding) {
+            return ApiResponse.error(
+                    400,
+                    "INVALID_INPUT",
+                    "예약 요청 정보를 확인해 주세요."
+            );
+        }
+
+        return submit(body, cognitoSub);
     }
 
     // ========================================================
-    // 3. 예약 요청 검증과 SQS FIFO 전송
+    // 3. 예약 요청 생성 및 검증
     // ========================================================
-    private Map<String, Object> submit(String json) {
-        ReservationRequest request;
+    private APIGatewayProxyResponseEvent submit(
+            String json,
+            String cognitoSub) {
+
+        ReservationApiRequest apiRequest;
+
+        // 프론트엔드 JSON을 API 요청 DTO로 변환한다.
         try {
-            request = JsonUtils.fromJson(json, ReservationRequest.class);
+            apiRequest = JsonUtils.fromJson(
+                    json,
+                    ReservationApiRequest.class
+            );
+
         } catch (RuntimeException invalidJson) {
-            return invalidInput(null);
+            return ApiResponse.error(
+                    400,
+                    "INVALID_INPUT",
+                    "예약 요청 정보를 확인해 주세요."
+            );
         }
 
-        if (request == null || !validId(request.requestId(), 64)) {
-            return invalidInput(null);
-        }
-        String requestId = request.requestId();
-        if (request.schemaVersion() != 1 || !validId(request.cognitoSub(), 128) || request.requestHash() == null
-                || !HASH_HEX.matcher(request.requestHash()).matches() || !validItinerary(request)) {
-            return invalidInput(requestId);
+        if (apiRequest == null) {
+            return ApiResponse.error(
+                    400,
+                    "INVALID_INPUT",
+                    "예약 요청 정보를 확인해 주세요."
+            );
         }
 
-        // 최초 생성 시에만 null 해시가 허용된다. 수신한 해시는 교체하지 않고 검증한다.
+        String requestId = apiRequest.requestId();
+
+        // 내부 예약 데이터 생성 및 기본 유효성 검증
+        ReservationRequest reservation;
+
         try {
-            if (!RequestHashUtils.verifyHash(request, request.requestHash())) {
-                return failure(requestId, "REQUEST_HASH_MISMATCH", "예약 요청 해시가 일치하지 않습니다.");
-            }
+            reservation = new ReservationRequest(
+                    1,
+                    requestId,
+                    cognitoSub,
+                    null,
+                    apiRequest.passengers(),
+                    apiRequest.legs()
+            );
+
         } catch (IllegalArgumentException invalidRequest) {
-            return invalidInput(requestId);
+            return ApiResponse.error(
+                    400,
+                    "INVALID_INPUT",
+                    "예약 요청 정보를 확인해 주세요."
+            );
         }
 
+        // ====================================================
+        // 4. 예약 요청 해시 생성
+        // ====================================================
+        String requestHash;
+
+        try {
+            requestHash = RequestHashUtils.generateHashHex(
+                    reservation
+            );
+
+        } catch (RuntimeException hashFailure) {
+            return ApiResponse.error(
+                    500,
+                    "INTERNAL_ERROR",
+                    "예약 요청 처리 중 오류가 발생했습니다."
+            );
+        }
+
+        // 해시가 포함된 최종 내부 예약 객체 생성
+        reservation = new ReservationRequest(
+                reservation.schemaVersion(),
+                reservation.requestId(),
+                reservation.cognitoSub(),
+                requestHash,
+                reservation.passengers(),
+                reservation.legs()
+        );
+// 사용자에게 전달할 확인 토큰 생성
+        String confirmationToken = generateConfirmationToken();
+
+// DB에 저장할 확인 토큰의 SHA-256 해시 생성
+        String confirmationTokenHash = sha256Hex(confirmationToken);
+        // ====================================================
+        // 5. SQS 이벤트 생성
+        // ====================================================
+        ReservationEvent event = new ReservationEvent(
+                EventType.RESERVATION_REQUESTED,
+                requestId,
+                cognitoSub,
+                requestHash,
+                confirmationTokenHash,
+                reservation
+        );
+
+        // ====================================================
+        // 6. SQS FIFO 전송
+        // ====================================================
         if (queueUrl == null || queueUrl.isBlank()) {
-            return queueFailure(requestId);
+            return queueFailure();
         }
 
         try {
-            // MessageGroupId는 사용자별 처리 순서를 정하고, MessageDeduplicationId는 같은 사용자의 같은 요청을 구분한다.
-            // 동일 사용자의 재시도에는 같은 FIFO 식별자를 사용한다. 최종 중복 검사는 Worker가 담당한다.
-            String sub = request.cognitoSub();
-            var message = SendMessageRequest.builder().queueUrl(queueUrl).messageGroupId(sha256Hex(sub))
-                    .messageDeduplicationId(sha256Hex(sub + '\0' + requestId)).messageBody(JsonUtils.toJson(request))
+            // 동일 예약의 후속 이벤트가 같은 MessageGroup에 들어가도록 구성한다.
+            String messageGroupId = sha256Hex(
+                    cognitoSub + '\0' + requestId
+            );
+
+            // 예약 이벤트와 결제 이벤트는 서로 다른 Deduplication ID를 사용한다.
+            String deduplicationId = sha256Hex(
+                    EventType.RESERVATION_REQUESTED.name()
+                    + '\0' + cognitoSub
+                    + '\0' + requestId
+            );
+
+            SendMessageRequest message = SendMessageRequest.builder()
+                    .queueUrl(queueUrl)
+                    .messageGroupId(messageGroupId)
+                    .messageDeduplicationId(deduplicationId)
+                    .messageBody(JsonUtils.toJson(event))
                     .build();
-            var response = sendMessage.apply(message);
-            if (response == null || response.messageId() == null || response.messageId().isBlank()) {
-                return queueFailure(requestId);
+
+            SendMessageResponse response = sendMessage.apply(message);
+
+            if (response == null
+                    || response.messageId() == null
+                    || response.messageId().isBlank()) {
+
+                return queueFailure();
             }
-            return Map.of("request_id", requestId, "status", "ACCEPTED", "message_id", response.messageId());
+
+            // SQS 접수 성공. 좌석 확보 또는 예약 확정을 의미하지 않는다.
+            Map<String, Object> responseBody = new LinkedHashMap<>();
+
+            responseBody.put("request_id", requestId);
+            responseBody.put("status", "ACCEPTED");
+            responseBody.put("confirmation_token", confirmationToken);
+
+            return ApiResponse.success(202, responseBody);
         } catch (RuntimeException sendFailure) {
-            // 응답 유실 가능성이 있어 DB 상태를 변경하지 않는다. 개인정보와 SDK 예외 원문은 노출하지 않는다.
-            return queueFailure(requestId);
+            return queueFailure();
         }
     }
 
     // ========================================================
-    // 4. 승객 및 구간별 좌석 배정 검증
+    // 7. FIFO 식별자 해시 생성
     // ========================================================
-    private static boolean validItinerary(ReservationRequest request) {
-        if (request.passengers() == null || request.passengers().isEmpty() || request.passengers().size() > 5
-                || request.legs() == null || request.legs().isEmpty() || request.legs().size() > 2) {
-            return false;
-        }
-
-        // DB passenger_ref는 SMALLINT UNSIGNED이며 한 요청 안에서 승객을 구분한다.
-        var refs = new HashSet<Integer>();
-        for (var passenger : request.passengers()) {
-            if (passenger == null || passenger.passengerRef() < 1 || passenger.passengerRef() > 65535
-                    || !refs.add(passenger.passengerRef()) || !fits(passenger.familyName(), 50)
-                    || !fits(passenger.givenName(), 50)) {
-                return false;
-            }
-        }
-
-        // 각 구간에 모든 승객이 한 번씩만 등장해야 하며 같은 좌석을 중복 배정할 수 없다.
-        var flights = new HashSet<Long>();
-        for (var leg : request.legs()) {
-            if (leg == null || leg.flightId() <= 0 || !flights.add(leg.flightId()) || leg.assignments() == null
-                    || leg.assignments().size() != refs.size()) {
-                return false;
-            }
-            var remaining = new HashSet<>(refs);
-            var seats = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-            for (var assignment : leg.assignments()) {
-                if (assignment == null || !remaining.remove(assignment.passengerRef()) || !fits(assignment.seatNo(), 4)
-                        || !seats.add(assignment.seatNo().strip())) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    private static boolean fits(String value, int limit) {
-        return value != null && !value.isBlank() && value.codePointCount(0, value.length()) <= limit;
-    }
-
-    // ========================================================
-    // 5. FIFO 메시지 식별자 검증과 해시 생성
-    // ========================================================
-    private static boolean validId(String value, int limit) {
-        // 두 식별자를 결합할 때 사용하는 구분 바이트는 입력에서 제외한다.
-        return fits(value, limit) && value.indexOf('\0') < 0;
-    }
-
-    // FIFO 식별자 전용 해시. 예약 내용의 해시는 Common Layer가 검증한다.
     private static String sha256Hex(String value) {
+
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(UTF_8)));
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(value.getBytes(UTF_8))
+            );
+
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }
     }
 
-    // ========================================================
-    // 6. 입력 오류와 큐 전송 실패 응답 생성
-    // ========================================================
-    private static Map<String, Object> invalidInput(String requestId) {
-        return failure(requestId, "INVALID_INPUT", "예약 요청 정보를 확인해 주세요.");
+    private static String generateConfirmationToken() {
+
+        byte[] tokenBytes = new byte[32];
+        SECURE_RANDOM.nextBytes(tokenBytes);
+
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(tokenBytes);
     }
 
-    private static Map<String, Object> queueFailure(String requestId) {
-        return failure(requestId, "QUEUE_SEND_FAILED", "예약 요청 전송 실패");
-    }
+    // ========================================================
+    // 8. SQS 전송 실패 응답
+    // ========================================================
+    private static APIGatewayProxyResponseEvent queueFailure() {
 
-    private static Map<String, Object> failure(String requestId, String code, String message) {
-        // JSON 자체가 잘못된 경우에는 요청 ID를 알 수 없다.
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("request_id", requestId);
-        result.put("status", "FAILED");
-        result.put("error", Map.of("code", code, "message", message));
-        return result;
+        return ApiResponse.error(
+                503,
+                "QUEUE_SEND_FAILED",
+                "예약 요청 전송에 실패했습니다. 다시 시도해 주세요."
+        );
     }
 }

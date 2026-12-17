@@ -15,9 +15,7 @@ resource "aws_api_gateway_model" "payment" {
 
     required = [
       "request_id",
-      "outcome",
-      "passengers",
-      "legs"
+      "confirmation_token"
     ]
 
     properties = {
@@ -26,88 +24,9 @@ resource "aws_api_gateway_model" "payment" {
         minLength = 1
       }
 
-      outcome = {
-        type = "string"
-        enum = ["APPROVE"]
-      }
-
-      passengers = {
-        type     = "array"
-        minItems = 1
-
-        items = {
-          type = "object"
-
-          required = [
-            "passenger_ref",
-            "family_name",
-            "given_name"
-          ]
-
-          properties = {
-            passenger_ref = {
-              type = "string"
-            }
-
-            family_name = {
-              type = "string"
-            }
-
-            given_name = {
-              type = "string"
-            }
-          }
-
-          additionalProperties = false
-        }
-      }
-
-      legs = {
-        type     = "array"
-        minItems = 1
-
-        items = {
-          type = "object"
-
-          required = [
-            "flight_id",
-            "assignments"
-          ]
-
-          properties = {
-            flight_id = {
-              type = "integer"
-            }
-
-            assignments = {
-              type     = "array"
-              minItems = 1
-
-              items = {
-                type = "object"
-
-                required = [
-                  "passenger_ref",
-                  "seat_no"
-                ]
-
-                properties = {
-                  passenger_ref = {
-                    type = "string"
-                  }
-
-                  seat_no = {
-                    type = "string"
-                  }
-                }
-
-                additionalProperties = false
-              }
-            }
-          }
-
-          additionalProperties = false
-        }
+      confirmation_token = {
+        type      = "string"
+        minLength = 1
       }
     }
 

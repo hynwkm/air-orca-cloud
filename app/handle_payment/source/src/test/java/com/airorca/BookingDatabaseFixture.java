@@ -23,13 +23,17 @@ abstract class BookingDatabaseFixture {
         fixture = DriverManager.getConnection(url);
         try (var sql = fixture.createStatement()) {
             sql.execute("""
-                    CREATE TABLE booking_request (
-                        cognito_sub TEXT NOT NULL, request_id TEXT COLLATE NOCASE NOT NULL,
-                        request_hash BLOB NOT NULL CHECK(length(request_hash) = 32),
-                        confirmation_token_hash BLOB NOT NULL UNIQUE CHECK(length(confirmation_token_hash) = 32),
-                        status TEXT NOT NULL DEFAULT 'PENDING', reservation_id INTEGER UNIQUE,
-                        PRIMARY KEY(cognito_sub, request_id))
-                    """);
+        CREATE TABLE booking_request (
+            cognito_sub TEXT NOT NULL,
+            request_id TEXT COLLATE NOCASE NOT NULL,
+            request_hash BLOB NOT NULL CHECK(length(request_hash) = 32),
+            request_data TEXT NOT NULL,
+            confirmation_token_hash BLOB NOT NULL UNIQUE CHECK(length(confirmation_token_hash) = 32),
+            status TEXT NOT NULL DEFAULT 'PENDING',
+            reservation_id INTEGER UNIQUE,
+            PRIMARY KEY(cognito_sub, request_id)
+        )
+        """);
             sql.execute("""
                     CREATE TABLE reservation (
                         reservation_id INTEGER PRIMARY KEY, cognito_sub TEXT, pnr TEXT, status TEXT, created_at TEXT)

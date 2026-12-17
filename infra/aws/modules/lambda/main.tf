@@ -5,6 +5,7 @@ locals {
     create_reservation    = aws_iam_role.create_reservation.arn
     process_reservation   = aws_iam_role.process_reservation.arn
     handle_payment        = aws_iam_role.handle_payment.arn
+    get_booking_request   = aws_iam_role.get_booking_request.arn
   }
 }
 
@@ -36,33 +37,30 @@ resource "aws_lambda_function" "lambda" {
   # reserved_concurrent_executions = each.value.reserved_concurrent_executions
 
   # Database connection configuration
-  dynamic "environment" {
-    for_each = contains(keys(var.db_connections), each.key) ? [
-      var.db_connections[each.key]
-    ] : []
 
-    content {
-      variables = {
-        DB_HOST       = environment.value.host
+  # Environment variables
+  dynamic "environment" {
+    for_each = [merge(
+      contains(keys(var.db_connections), each.key) ? {
+        DB_HOST       = var.db_connections[each.key].host
         DB_PORT       = "3306"
-        DB_NAME       = environment.value.database
-        DB_SECRET_ARN = environment.value.secret_arn
-      }
-    }
-  }
+        DB_NAME       = var.db_connections[each.key].database
+        DB_SECRET_ARN = var.db_connections[each.key].secret_arn
+      } : {},
 
-  dynamic "environment" {
-    for_each = contains(
-      ["create_reservation", "handle_payment"],
-      each.key
-    ) ? [var.reservation_queue_url] : []
+      contains(
+        ["create_reservation", "handle_payment"],
+        each.key
+        ) ? {
+        RESERVATION_QUEUE_URL = var.reservation_queue_url
+      } : {}
+    )]
 
     content {
-      variables = {
-        RESERVATION_QUEUE_URL = environment.value
-      }
+      variables = environment.value
     }
   }
+
 
   # VPC configuration
   vpc_config {
@@ -82,7 +80,8 @@ resource "aws_lambda_function" "lambda" {
     aws_iam_role_policy_attachment.get_seat_availability,
     aws_iam_role_policy_attachment.create_reservation,
     aws_iam_role_policy_attachment.process_reservation,
-    aws_iam_role_policy_attachment.handle_payment_logs
+    aws_iam_role_policy_attachment.handle_payment_logs,
+    aws_iam_role_policy_attachment.get_booking_request
   ]
 }
 

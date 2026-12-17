@@ -101,6 +101,14 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- API Gateway 요청 및 응답 이벤트 처리 -->
+        <dependency>
+            <groupId>com.amazonaws</groupId>
+            <artifactId>aws-lambda-java-events</artifactId>
+            <version>3.11.1</version>
+            <scope>provided</scope>
+        </dependency>
+
     </dependencies>
 
     <!-- ======================================================== -->

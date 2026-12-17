@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import com.airorca.common.JsonUtils;
 import com.airorca.common.RequestHashUtils;
+import com.airorca.common.dto.ReservationEvent;
 import com.airorca.common.dto.ReservationRequest;
 import com.airorca.common.dto.ReservationRequest.Assignment;
 import com.airorca.common.dto.ReservationRequest.Leg;
@@ -38,10 +39,54 @@ class ProcessReservationHandlerTest {
 
     // 처리 함수에 전달된 요청을 기록하여 호출 횟수와 내용을 검증한다.
     // JUnit은 기본적으로 테스트 메서드마다 새 인스턴스를 생성한다.
-    private final List<ReservationRequest> received = new ArrayList<>();
+    private final List<ReservationEvent> received = new ArrayList<>();
 
     private final ProcessReservationHandler handler
             = new ProcessReservationHandler(received::add);
+
+    private static ReservationEvent reservationEvent(
+            ReservationRequest request) {
+        return reservationEvent(
+                request,
+                ReservationEvent.EventType.RESERVATION_REQUESTED
+        );
+    }
+
+    private static ReservationEvent reservationEvent(
+            ReservationRequest request,
+            ReservationEvent.EventType eventType) {
+        return new ReservationEvent(
+                eventType,
+                request.requestId(),
+                request.cognitoSub(),
+                request.requestHash(),
+                "a".repeat(64),
+                request
+        );
+    }
+
+    private static String eventBody(ReservationRequest request) {
+        return JsonUtils.toJson(reservationEvent(request));
+    }
+
+    private static String rawEvent(String requestId, String reservationJson) {
+        return """
+            {
+              "event_type": "RESERVATION_REQUESTED",
+              "request_id": "%s",
+              "cognito_sub": "%s",
+              "request_hash": "%s",
+              "confirmation_token_hash": "%s",
+              "reservation": %s
+            }
+            """.formatted(
+                requestId,
+                SUB,
+                "0".repeat(64),
+                "a".repeat(64),
+                reservationJson
+        );
+    }
 
     // ========================================================
     // 1. 정상 예약 메시지 처리
@@ -49,24 +94,39 @@ class ProcessReservationHandlerTest {
     @Test
     void acceptsValidOneWayRequest() {
         ReservationRequest request = signedRequest("request-001", false);
+        ReservationEvent expected = reservationEvent(request);
 
-        // 실제 Common Layer로 직렬화한 메시지를 Handler에 전달한다.
-        assertNull(handler.handleRequest(event(JsonUtils.toJson(request)), null));
+        assertNull(handler.handleRequest(event(eventBody(request)), null));
 
-        // 요청이 변경되지 않고 처리 함수에 정확히 한 번 전달되어야 한다.
-        assertEquals(List.of(request), received);
+        assertEquals(List.of(expected), received);
+    }
+
+    @Test
+    void acceptsValidPaymentSucceededEvent() {
+        ReservationRequest request = signedRequest("request-payment-001", false);
+
+        ReservationEvent paymentEvent = reservationEvent(
+                request,
+                ReservationEvent.EventType.PAYMENT_SUCCEEDED
+        );
+
+        assertNull(handler.handleRequest(
+                event(JsonUtils.toJson(paymentEvent)), null
+        ));
+
+        assertEquals(List.of(paymentEvent), received);
     }
 
     @Test
     void acceptsValidRoundTripRequest() {
         ReservationRequest request = signedRequest("request-002", true);
+        ReservationEvent expected = reservationEvent(request);
 
-        assertNull(handler.handleRequest(event(JsonUtils.toJson(request)), null));
+        assertNull(handler.handleRequest(event(eventBody(request)), null));
 
-        // 왕복 구간과 승객별 좌석 배정 정보가 그대로 전달되는지 확인한다.
-        assertEquals(List.of(request), received);
-        assertEquals(2, received.get(0).legs().size());
-        assertEquals(2, received.get(0).passengers().size());
+        assertEquals(List.of(expected), received);
+        assertEquals(2, received.get(0).reservation().legs().size());
+        assertEquals(2, received.get(0).reservation().passengers().size());
     }
 
     // ========================================================
@@ -91,30 +151,37 @@ class ProcessReservationHandlerTest {
 
     @Test
     void rejectsMalformedJson() {
-        assertRejected(event("{invalid-json"), "INVALID_RESERVATION_REQUEST");
-        assertRejected(event("null"), "INVALID_RESERVATION_REQUEST");
+        assertRejected(event("{invalid-json"), "INVALID_RESERVATION_EVENT");
+        assertRejected(event("null"), "INVALID_RESERVATION_EVENT");
     }
 
     @Test
     void rejectsMissingRequestHash() {
         ReservationRequest request = unsignedRequest("request-003", false);
 
-        // DTO는 해시 생성 전 NULL을 허용하지만 Worker는 허용하지 않는다.
-        assertRejected(event(JsonUtils.toJson(request)), "INVALID_RESERVATION_REQUEST");
+        assertRejected(
+                event(JsonUtils.toJson(reservationEvent(request))),
+                "INVALID_RESERVATION_EVENT"
+        );
     }
 
     @Test
     void rejectsTamperedRequest() {
         ReservationRequest original = signedRequest("request-004", false);
 
-        // 원래 해시를 유지하고 좌석만 변경하여 변조된 요청을 구성한다.
         ReservationRequest tampered = new ReservationRequest(
-                original.schemaVersion(), original.requestId(), original.cognitoSub(),
-                original.requestHash(), original.passengers(),
+                original.schemaVersion(),
+                original.requestId(),
+                original.cognitoSub(),
+                original.requestHash(),
+                original.passengers(),
                 List.of(new Leg(1001L, List.of(new Assignment(1, "12B"))))
         );
 
-        assertRejected(event(JsonUtils.toJson(tampered)), "REQUEST_HASH_MISMATCH");
+        assertRejected(
+                event(eventBody(tampered)),
+                "REQUEST_HASH_MISMATCH"
+        );
     }
 
     // ========================================================
@@ -122,19 +189,45 @@ class ProcessReservationHandlerTest {
     // ========================================================
     @Test
     void rejectsPassengerRefOutsideDatabaseRange() {
+        String requestId = "request-005";
 
-        // 실제 DTO를 먼저 생성하지 않고 JSON에서 범위를 초과시킨다.
-        // Common Layer의 구버전과 범위 검증이 추가된 버전 모두 검증 가능하다.
-        assertRejected(event(rawRequest(65536, "request-005")),
-                "INVALID_RESERVATION_REQUEST");
+        assertRejected(
+                event(rawEvent(requestId, rawRequest(65536, requestId))),
+                "INVALID_RESERVATION_EVENT"
+        );
     }
 
     @Test
     void rejectsNulInRequestId() {
+        String body = """
+            {
+              "event_type": "RESERVATION_REQUESTED",
+              "request_id": "request-\\u0000006",
+              "cognito_sub": "test-cognito-sub",
+              "request_hash": "%s",
+              "confirmation_token_hash": "%s",
+              "reservation": {
+                "schema_version": 1,
+                "request_id": "request-\\u0000006",
+                "cognito_sub": "test-cognito-sub",
+                "request_hash": "%s",
+                "passengers": [
+                  {"passenger_ref": 1, "family_name": "김", "given_name": "하늘"}
+                ],
+                "legs": [
+                  {"flight_id": 1001, "assignments": [
+                    {"passenger_ref": 1, "seat_no": "12A"}
+                  ]}
+                ]
+              }
+            }
+            """.formatted(
+                "0".repeat(64),
+                "a".repeat(64),
+                "0".repeat(64)
+        );
 
-        // 실제 NUL이 아니라 JSON의 유니코드 이스케이프 표현을 전달한다.
-        assertRejected(event(rawRequest(1, "request-" + "\\u0000" + "006")),
-                "INVALID_RESERVATION_REQUEST");
+        assertRejected(event(body), "INVALID_RESERVATION_EVENT");
     }
 
     @Test
@@ -158,7 +251,10 @@ class ProcessReservationHandlerTest {
             }
             """.formatted("0".repeat(64));
 
-        assertRejected(event(body), "INVALID_RESERVATION_REQUEST");
+        assertRejected(
+                event(rawEvent("request-007", body)),
+                "INVALID_RESERVATION_EVENT"
+        );
     }
 
     // ========================================================
@@ -166,27 +262,31 @@ class ProcessReservationHandlerTest {
     // ========================================================
     @Test
     void propagatesSqlFailureWithoutSensitiveDetails() {
-        ProcessReservationHandler failing = new ProcessReservationHandler(request -> {
-
-            // 실제 DB에 접속하지 않고 DB 처리 오류를 재현한다.
-            received.add(request);
+        ProcessReservationHandler failing = new ProcessReservationHandler(reservationEvent -> {
+            received.add(reservationEvent);
             throw new SQLException("internal database details", "40001", 1213);
         });
 
-        assertProcessingFailure(failing, event(JsonUtils.toJson(
-                signedRequest("request-008", false))));
+        assertProcessingFailure(
+                failing,
+                event(eventBody(signedRequest("request-008", false)))
+        );
+
         assertEquals(1, received.size());
     }
 
     @Test
     void propagatesUnexpectedRuntimeFailure() {
-        ProcessReservationHandler failing = new ProcessReservationHandler(request -> {
-            received.add(request);
+        ProcessReservationHandler failing = new ProcessReservationHandler(reservationEvent -> {
+            received.add(reservationEvent);
             throw new IllegalArgumentException("internal processing details");
         });
 
-        assertProcessingFailure(failing, event(JsonUtils.toJson(
-                signedRequest("request-009", false))));
+        assertProcessingFailure(
+                failing,
+                event(eventBody(signedRequest("request-009", false)))
+        );
+
         assertEquals(1, received.size());
     }
 
@@ -196,32 +296,42 @@ class ProcessReservationHandlerTest {
         ReservationRequest second = signedRequest("batch-002", false);
         ReservationRequest third = signedRequest("batch-003", false);
 
-        ProcessReservationHandler failing = new ProcessReservationHandler(request -> {
-            received.add(request);
+        ProcessReservationHandler failing = new ProcessReservationHandler(reservationEvent -> {
+            received.add(reservationEvent);
 
-            if (request.requestId().equals(second.requestId())) {
+            if (reservationEvent.requestId().equals(second.requestId())) {
                 throw new SQLException("simulated DB failure");
             }
         });
 
-        // 현재 배치 크기는 1이지만 향후 배치 확대 시 첫 실패에서 중단해야 한다.
-        assertProcessingFailure(failing, event(JsonUtils.toJson(first),
-                JsonUtils.toJson(second), JsonUtils.toJson(third)));
+        // 첫 번째 실패가 발생하면 이후 메시지는 처리하지 않는다.
+        assertProcessingFailure(
+                failing,
+                event(
+                        eventBody(first),
+                        eventBody(second),
+                        eventBody(third)
+                )
+        );
 
-        assertEquals(List.of(first, second), received);
+        assertEquals(
+                List.of(reservationEvent(first), reservationEvent(second)),
+                received
+        );
     }
 
     @Test
     void passesRedeliveredMessageToServiceAgain() {
         ReservationRequest request = signedRequest("request-010", false);
-        String body = JsonUtils.toJson(request);
+        ReservationEvent expected = reservationEvent(request);
+        String body = eventBody(request);
 
-        // Handler가 자체적으로 중복 메시지를 버리지 않는지 검증한다.
+        // Handler는 중복 메시지도 처리 함수에 전달한다.
         // 실제 중복 예약 방지는 Service와 DB의 책임이다.
         assertNull(handler.handleRequest(event(body), null));
         assertNull(handler.handleRequest(event(body), null));
 
-        assertEquals(List.of(request, request), received);
+        assertEquals(List.of(expected, expected), received);
     }
 
     // ========================================================

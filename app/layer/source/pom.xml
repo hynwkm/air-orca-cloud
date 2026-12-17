@@ -272,26 +272,6 @@
 
 
         <!-- ============================================== -->
-        <!-- 4-6. AWS Lambda 직접 호출                      -->
-        <!-- ============================================== -->
-
-        <!--
-            AWS Lambda SDK
-
-            Handle Payment Lambda에서 Create Reservation Lambda를
-            RequestResponse 방식으로 직접 동기 호출할 때 사용
-
-            라이브러리 버전은 AWS SDK BOM에서 관리
-            현재 적용 버전: 2.41.0
-        -->
-        <dependency>
-            <groupId>software.amazon.awssdk</groupId>
-            <artifactId>lambda</artifactId>
-            <scope>compile</scope>
-        </dependency>
-
-
-        <!-- ============================================== -->
         <!-- 4-7. 단위 테스트 라이브러리                     -->
         <!-- ============================================== -->
 

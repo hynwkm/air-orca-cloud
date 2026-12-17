@@ -14,19 +14,102 @@ resource "aws_api_gateway_model" "reservation" {
     type      = "object"
 
     required = [
-      "flight_id",
-      "seat_id"
+      "request_id",
+      "passengers",
+      "legs"
     ]
 
     properties = {
-      flight_id = {
-        type    = "integer"
-        minimum = 1
+      request_id = {
+        type      = "string"
+        minLength = 1
       }
 
-      seat_id = {
-        type    = "integer"
-        minimum = 1
+      passengers = {
+        type     = "array"
+        minItems = 1
+
+        items = {
+          type = "object"
+
+          required = [
+            "passenger_ref",
+            "family_name",
+            "given_name"
+          ]
+
+          properties = {
+            passenger_ref = {
+              type    = "integer"
+              minimum = 1
+              maximum = 65535
+            }
+
+            family_name = {
+              type      = "string"
+              minLength = 1
+            }
+
+            given_name = {
+              type      = "string"
+              minLength = 1
+            }
+          }
+
+          additionalProperties = false
+        }
+      }
+
+      legs = {
+        type     = "array"
+        minItems = 1
+
+        items = {
+          type = "object"
+
+          required = [
+            "flight_id",
+            "assignments"
+          ]
+
+          properties = {
+            flight_id = {
+              type    = "integer"
+              minimum = 1
+            }
+
+            assignments = {
+              type     = "array"
+              minItems = 1
+
+              items = {
+                type = "object"
+
+                required = [
+                  "passenger_ref",
+                  "seat_no"
+                ]
+
+                properties = {
+                  passenger_ref = {
+                    type    = "integer"
+                    minimum = 1
+                    maximum = 65535
+                  }
+
+                  seat_no = {
+                    type      = "string"
+                    minLength = 1
+                  }
+                }
+
+                additionalProperties = false
+              }
+            }
+          }
+
+          additionalProperties = false
+        }
       }
     }
 
