@@ -1,21 +1,26 @@
 package com.airorca;
 
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import org.junit.jupiter.api.Test;
+
 import com.airorca.common.JsonUtils;
 import com.airorca.common.dto.ReservationRequest;
 import com.airorca.common.dto.ReservationRequest.Assignment;
 import com.airorca.common.dto.ReservationRequest.Leg;
 import com.airorca.common.dto.ReservationRequest.Passenger;
-import org.junit.jupiter.api.Test;
+
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.lambda.model.InvocationType;
 import software.amazon.awssdk.services.lambda.model.InvokeResponse;
 
-import java.util.List;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.*;
-
 class ReservationInvokerTest {
+
     private static final String FUNCTION = "test-create-reservation";
     private static final String RECEIPT = """
             {"request_id":"req-1","status":"ACCEPTED","message_id":"sqs-123"}
@@ -43,7 +48,7 @@ class ReservationInvokerTest {
 
     @Test
     void rejectsMissingConfigurationWithoutInvoking() {
-        for (String name : new String[] { null, " ", "" }) {
+        for (String name : new String[]{null, " ", ""}) {
             var invoker = new ReservationInvoker(name, input -> fail("호출 대상이 없는 상태에서 전송 시도"));
             assertFalse(invoker.submit(request));
         }

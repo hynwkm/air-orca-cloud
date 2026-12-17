@@ -1,17 +1,5 @@
 /* 기존 DB 테이블을 이용하여 예약 요청 잠금, 좌석 검증 및 예약 데이터 저장을 수행하는 Repository */
-
 package com.airorca;
-
-import com.airorca.common.DatabaseConnection;
-import com.airorca.common.JsonUtils;
-import com.airorca.common.RequestHashUtils;
-import com.airorca.common.dto.ReservationRequest;
-import com.airorca.common.dto.ReservationRequest.Assignment;
-import com.airorca.common.dto.ReservationRequest.Leg;
-import com.airorca.common.dto.ReservationRequest.Passenger;
-import com.airorca.dto.ReservationResult;
-import com.airorca.exception.SeatConflictException;
-import com.airorca.exception.SeatConflictException.Reason;
 
 import java.security.MessageDigest;
 import java.sql.Connection;
@@ -25,34 +13,41 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.airorca.common.DatabaseConnection;
+import com.airorca.common.JsonUtils;
+import com.airorca.common.RequestHashUtils;
+import com.airorca.common.dto.ReservationRequest;
+import com.airorca.common.dto.ReservationRequest.Assignment;
+import com.airorca.common.dto.ReservationRequest.Leg;
+import com.airorca.common.dto.ReservationRequest.Passenger;
+import com.airorca.dto.ReservationResult;
+import com.airorca.exception.SeatConflictException;
+import com.airorca.exception.SeatConflictException.Reason;
+
 /**
- * ============================================================
- * Air Orca - Reservation Repository
+ * ============================================================ Air Orca -
+ * Reservation Repository
  * ============================================================
  *
- * 역할:
- * - booking_request 잠금 및 기존 요청 검증
- * - 항공편 및 좌석 잠금, 실제 예약 가능 여부와 운임 확인
- * - 예약 원장, 상세, 업무 로그 저장 및 요청 결과 갱신
+ * 역할: - booking_request 잠금 및 기존 요청 검증 - 항공편 및 좌석 잠금, 실제 예약 가능 여부와 운임 확인 - 예약
+ * 원장, 상세, 업무 로그 저장 및 요청 결과 갱신
  *
- * 구현 정책:
- * - Common Layer의 JDBC 연결 및 JSON, 해시 기능 재사용
- * - 모든 SQL은 Service가 전달한 동일 Connection에서 실행
- * - 트랜잭션 시작, Commit, Rollback 및 Connection 종료는 Service 담당
- * - 기존 DB 테이블, 컬럼, 인덱스 및 ENUM 변경 없음
+ * 구현 정책: - Common Layer의 JDBC 연결 및 JSON, 해시 기능 재사용 - 모든 SQL은 Service가 전달한 동일
+ * Connection에서 실행 - 트랜잭션 시작, Commit, Rollback 및 Connection 종료는 Service 담당 - 기존
+ * DB 테이블, 컬럼, 인덱스 및 ENUM 변경 없음
  */
 public final class ReservationRepository {
 
     // ========================================================
     // 1. DB 연결 및 내부 데이터 구조
     // ========================================================
-
     // 최초 INSERT를 포함한 PNR 생성 최대 시도 횟수
     private static final int MAX_PNR_ATTEMPTS = 5;
 
     // 테스트에서는 별도 MySQL 연결을 주입할 수 있다.
     @FunctionalInterface
     interface ConnectionProvider {
+
         Connection open() throws SQLException;
     }
 
@@ -73,14 +68,14 @@ public final class ReservationRepository {
     // 검증을 마친 좌석과 DB에서 조회한 실제 운임을 관리한다.
     // 승객 이름은 기존 Passenger DTO를 그대로 재사용한다.
     record ReservedSeat(long flightId, String seatNo,
-                        Passenger passenger, long fareKrw) {}
-
+            Passenger passenger, long fareKrw) {}
 
     // ========================================================
     // 2. 예약 요청 조회 및 행 잠금
     // ========================================================
-
-    /** 동일 요청의 중복 처리를 막고 사전 등록된 해시를 검증한다. */
+    /**
+     * 동일 요청의 중복 처리를 막고 사전 등록된 해시를 검증한다.
+     */
     String lockBooking(Connection db, ReservationRequest request)
             throws SQLException {
 
@@ -113,7 +108,7 @@ public final class ReservationRepository {
                         || !MessageDigest.isEqual(hash, rows.getBytes("request_hash"))) {
 
                     throw new SQLException(
-                        "Booking request identity or hash mismatch."
+                            "Booking request identity or hash mismatch."
                     );
                 }
 
@@ -123,12 +118,12 @@ public final class ReservationRepository {
         }
     }
 
-
     // ========================================================
     // 3. 항공편 조회 및 잠금
     // ========================================================
-
-    /** 모든 항공편이 운항 예정이며 출발 전인지 검증한다. */
+    /**
+     * 모든 항공편이 운항 예정이며 출발 전인지 검증한다.
+     */
     boolean lockFlights(Connection db, ReservationRequest request)
             throws SQLException {
 
@@ -167,12 +162,12 @@ public final class ReservationRepository {
         return true;
     }
 
-
     // ========================================================
     // 4. 좌석 잠금 및 운임 조회
     // ========================================================
-
-    /** 모든 구간의 좌석을 일정한 순서로 잠그고 배정 가능 여부를 검증한다. */
+    /**
+     * 모든 구간의 좌석을 일정한 순서로 잠그고 배정 가능 여부를 검증한다.
+     */
     List<ReservedSeat> lockSeats(Connection db, ReservationRequest request)
             throws SQLException, SeatConflictException {
 
@@ -205,8 +200,7 @@ public final class ReservationRepository {
                 .sorted(Comparator.comparingLong(Leg::flightId))
                 .toList();
 
-        try (var seat = db.prepareStatement(seatSql);
-             var booking = db.prepareStatement(bookingSql)) {
+        try (var seat = db.prepareStatement(seatSql); var booking = db.prepareStatement(bookingSql)) {
 
             for (Leg leg : legs) {
 
@@ -228,7 +222,7 @@ public final class ReservationRepository {
                         if (!rows.next()) {
 
                             throw new SeatConflictException(
-                                Reason.SEAT_NOT_FOUND
+                                    Reason.SEAT_NOT_FOUND
                             );
                         }
 
@@ -240,14 +234,14 @@ public final class ReservationRepository {
                         if (!assignment.seatNo().equals(seatNo)) {
 
                             throw new SeatConflictException(
-                                Reason.SEAT_NOT_FOUND
+                                    Reason.SEAT_NOT_FOUND
                             );
                         }
 
                         if (!"OPEN".equals(rows.getString("sale_status"))) {
 
                             throw new SeatConflictException(
-                                Reason.SEAT_BLOCKED
+                                    Reason.SEAT_BLOCKED
                             );
                         }
 
@@ -263,16 +257,16 @@ public final class ReservationRepository {
                         if (rows.next()) {
 
                             throw new SeatConflictException(
-                                Reason.SEAT_ALREADY_BOOKED
+                                    Reason.SEAT_ALREADY_BOOKED
                             );
                         }
                     }
 
                     seats.add(new ReservedSeat(
-                        leg.flightId(),
-                        seatNo,
-                        passengers.get(assignment.passengerRef()),
-                        fare
+                            leg.flightId(),
+                            seatNo,
+                            passengers.get(assignment.passengerRef()),
+                            fare
                     ));
                 }
             }
@@ -283,11 +277,9 @@ public final class ReservationRepository {
         return List.copyOf(seats);
     }
 
-
     // ========================================================
     // 5. 예약 원장 생성 및 PNR 중복 처리
     // ========================================================
-
     ReservationResult insertReservation(
             Connection db, ReservationRequest request)
             throws SQLException {
@@ -329,16 +321,16 @@ public final class ReservationRepository {
                     if (!keys.next()) {
 
                         throw new SQLException(
-                            "Reservation ID was not generated."
+                                "Reservation ID was not generated."
                         );
                     }
 
                     long id = keys.getLong(1);
 
                     return ReservationResult.confirmed(
-                        request.requestId(),
-                        id,
-                        pnr
+                            request.requestId(),
+                            id,
+                            pnr
                     );
                 }
             }
@@ -347,11 +339,9 @@ public final class ReservationRepository {
         throw new SQLException("PNR generation attempts exhausted.");
     }
 
-
     // ========================================================
     // 6. 승객별 및 구간별 예약 상세 저장
     // ========================================================
-
     void insertItems(
             Connection db,
             long reservationId,
@@ -388,7 +378,7 @@ public final class ReservationRepository {
                     if (isDuplicateKey(failure, "uk_flight_seat_assignment")) {
 
                         throw new SeatConflictException(
-                            Reason.SEAT_ALREADY_BOOKED
+                                Reason.SEAT_ALREADY_BOOKED
                         );
                     }
 
@@ -400,11 +390,9 @@ public final class ReservationRepository {
         // 일부 상세 INSERT 후 실패하면 Service가 전체 예약 변경을 롤백한다.
     }
 
-
     // ========================================================
     // 7. 예약 업무 이력 저장
     // ========================================================
-
     void insertOperationLog(
             Connection db,
             ReservationRequest request,
@@ -443,8 +431,8 @@ public final class ReservationRepository {
             statement.setString(2, request.requestId());
 
             statement.setBytes(
-                3,
-                RequestHashUtils.hexToBytes(request.requestHash())
+                    3,
+                    RequestHashUtils.hexToBytes(request.requestHash())
             );
 
             statement.setLong(4, result.reservationId());
@@ -452,19 +440,17 @@ public final class ReservationRepository {
             statement.setString(6, afterData);
 
             statement.setString(
-                7,
-                JsonUtils.toJson(result.toResultData())
+                    7,
+                    JsonUtils.toJson(result.toResultData())
             );
 
             requireOneRow(statement.executeUpdate());
         }
     }
 
-
     // ========================================================
     // 8. 예약 요청 최종 상태 갱신
     // ========================================================
-
     void updateBooking(
             Connection db,
             ReservationRequest request,
@@ -481,7 +467,7 @@ public final class ReservationRepository {
         if (!request.requestId().equals(result.requestId())) {
 
             throw new SQLException(
-                "Booking result request ID mismatch."
+                    "Booking result request ID mismatch."
             );
         }
 
@@ -500,16 +486,16 @@ public final class ReservationRepository {
             }
 
             statement.setString(
-                3,
-                JsonUtils.toJson(result.toResultData())
+                    3,
+                    JsonUtils.toJson(result.toResultData())
             );
 
             statement.setString(4, request.cognitoSub());
             statement.setString(5, request.requestId());
 
             statement.setBytes(
-                6,
-                RequestHashUtils.hexToBytes(request.requestHash())
+                    6,
+                    RequestHashUtils.hexToBytes(request.requestHash())
             );
 
             // PENDING인 기존 요청 한 건만 갱신해야 한다.
@@ -518,24 +504,23 @@ public final class ReservationRepository {
         }
     }
 
-
     // ========================================================
     // 9. SQL 처리 결과 검증
     // ========================================================
-
     private static void requireOneRow(int affectedRows)
             throws SQLException {
 
         if (affectedRows != 1) {
 
             throw new SQLException(
-                "Unexpected affected row count."
+                    "Unexpected affected row count."
             );
         }
     }
 
-
-    /** MySQL 중복 키 오류(1062) 중 지정된 UNIQUE 인덱스만 식별한다. */
+    /**
+     * MySQL 중복 키 오류(1062) 중 지정된 UNIQUE 인덱스만 식별한다.
+     */
     private static boolean isDuplicateKey(
             SQLException failure, String key) {
 

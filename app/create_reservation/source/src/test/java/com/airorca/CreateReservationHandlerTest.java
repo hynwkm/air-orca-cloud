@@ -1,26 +1,33 @@
 package com.airorca;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import org.junit.jupiter.api.Test;
+
 import com.airorca.common.JsonUtils;
 import com.airorca.common.RequestHashUtils;
 import com.airorca.common.dto.ReservationRequest;
 import com.airorca.common.dto.ReservationRequest.Assignment;
 import com.airorca.common.dto.ReservationRequest.Leg;
 import com.airorca.common.dto.ReservationRequest.Passenger;
-import org.junit.jupiter.api.Test;
+
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.jupiter.api.Assertions.*;
-
 class CreateReservationHandlerTest {
+
     private static final String QUEUE = "https://example.com/reservations.fifo";
     private static final List<Passenger> PASSENGERS = List.of(new Passenger(1, "김", "하늘"), new Passenger(2, "이", "바다"));
     private static final Leg OUTBOUND = new Leg(1001, List.of(new Assignment(1, "12A"), new Assignment(2, "12B")));

@@ -1,5 +1,4 @@
 /* SQS 예약 메시지를 검증하고 예약 처리 Service 호출 및 재시도를 제어하는 Lambda Handler */
-
 package com.airorca;
 
 import com.airorca.common.JsonUtils;
@@ -14,21 +13,16 @@ import java.util.Objects;
 import java.util.TreeSet;
 
 /**
- * ============================================================
- * Air Orca - Process Reservation Handler
+ * ============================================================ Air Orca -
+ * Process Reservation Handler
  * ============================================================
  *
- * 역할:
- * - SQS 이벤트 수신 및 예약 메시지 JSON 역직렬화
- * - 기존 Common Layer의 예약 DTO 및 요청 해시 검증 기능 재사용
- * - ReservationService 호출 및 SQS 정상 종료 / 재시도 제어
+ * 역할: - SQS 이벤트 수신 및 예약 메시지 JSON 역직렬화 - 기존 Common Layer의 예약 DTO 및 요청 해시 검증 기능
+ * 재사용 - ReservationService 호출 및 SQS 정상 종료 / 재시도 제어
  *
- * 구현 정책:
- * - Terraform의 SQS Batch Size = 1 설정 유지
- * - HTTP 응답 및 직접적인 SQS 메시지 삭제는 수행하지 않음
- * - 최종 DB 상태 저장 또는 기존 처리 완료 확인 후 정상 종료
- * - 입력 오류 및 시스템 오류는 예외를 발생시켜 재시도 / DLQ 처리
- * - 개인정보, 원본 메시지, 내부 예외 원문을 로그에 기록하지 않음
+ * 구현 정책: - Terraform의 SQS Batch Size = 1 설정 유지 - HTTP 응답 및 직접적인 SQS 메시지 삭제는
+ * 수행하지 않음 - 최종 DB 상태 저장 또는 기존 처리 완료 확인 후 정상 종료 - 입력 오류 및 시스템 오류는 예외를 발생시켜 재시도 /
+ * DLQ 처리 - 개인정보, 원본 메시지, 내부 예외 원문을 로그에 기록하지 않음
  */
 public final class ProcessReservationHandler
         implements RequestHandler<SQSEvent, Void> {
@@ -36,13 +30,13 @@ public final class ProcessReservationHandler
     // ========================================================
     // 1. 예약 처리 Service 설정
     // ========================================================
-
     // DB passenger_ref의 SMALLINT UNSIGNED 최대값
     private static final int MAX_PASSENGER_REF = 65535;
 
     // 테스트에서 실제 DB에 연결하지 않고 Service 호출을 검증할 수 있다.
     @FunctionalInterface
     interface ReservationProcessor {
+
         void process(ReservationRequest request) throws SQLException;
     }
 
@@ -58,11 +52,9 @@ public final class ProcessReservationHandler
         this.processor = Objects.requireNonNull(processor, "processor");
     }
 
-
     // ========================================================
     // 2. SQS 이벤트 수신 및 처리
     // ========================================================
-
     @Override
     public Void handleRequest(SQSEvent event, Context context) {
 
@@ -103,11 +95,9 @@ public final class ProcessReservationHandler
         return null;
     }
 
-
     // ========================================================
     // 3. SQS 메시지 역직렬화 및 입력값 검증
     // ========================================================
-
     private ReservationRequest readRequest(
             SQSEvent.SQSMessage message, Context context) {
 
@@ -124,7 +114,7 @@ public final class ProcessReservationHandler
             // CreateReservation이 생성한 snake_case JSON을 공통 DTO로 변환한다.
             // DTO 생성자가 구간 수, 승객 수, 중복 배정 등을 기본 검증한다.
             request = JsonUtils.fromJson(
-                message.getBody(), ReservationRequest.class
+                    message.getBody(), ReservationRequest.class
             );
 
             // DB 범위 및 기존 Producer 규칙에 대한 방어적 검증을 수행한다.
@@ -143,7 +133,7 @@ public final class ProcessReservationHandler
         try {
 
             validHash = RequestHashUtils.verifyHash(
-                request, request.requestHash()
+                    request, request.requestHash()
             );
 
         } catch (RuntimeException hashFailure) {
@@ -161,11 +151,9 @@ public final class ProcessReservationHandler
         return request;
     }
 
-
     // ========================================================
     // 4. DB 저장 범위 및 입력값 추가 검증
     // ========================================================
-
     private static void validateRequest(ReservationRequest request) {
 
         // 공통 DTO는 최초 해시 생성 시 NULL을 허용하지만,
@@ -223,11 +211,9 @@ public final class ProcessReservationHandler
         }
     }
 
-
     // ========================================================
     // 5. 안전한 오류 전달 및 로그 기록
     // ========================================================
-
     private static IllegalStateException failure(Context context, String code) {
 
         log(context, code);

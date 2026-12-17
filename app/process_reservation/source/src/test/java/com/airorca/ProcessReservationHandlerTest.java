@@ -1,6 +1,16 @@
 /* 예약 처리 SQS Worker의 입력 검증, 처리 함수 호출 및 재시도 정책을 검증하는 단위 테스트 */
-
 package com.airorca;
+
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 import com.airorca.common.JsonUtils;
 import com.airorca.common.RequestHashUtils;
@@ -10,30 +20,17 @@ import com.airorca.common.dto.ReservationRequest.Leg;
 import com.airorca.common.dto.ReservationRequest.Passenger;
 import com.airorca.dto.ReservationResult;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
-import org.junit.jupiter.api.Test;
-
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * ============================================================
- * Air Orca - Process Reservation Handler Test
+ * ============================================================ Air Orca -
+ * Process Reservation Handler Test
  * ============================================================
  *
- * 역할:
- * - 실제 Common Layer를 이용한 JSON 변환 및 요청 해시 검증
- * - 유효한 SQS 요청만 예약 처리 함수에 전달되는지 확인
- * - 시스템 오류 발생 시 Lambda 실행 실패로 전달되는지 확인
- * - 최종 결과 DTO 및 PNR 규격 확인
+ * 역할: - 실제 Common Layer를 이용한 JSON 변환 및 요청 해시 검증 - 유효한 SQS 요청만 예약 처리 함수에 전달되는지
+ * 확인 - 시스템 오류 발생 시 Lambda 실행 실패로 전달되는지 확인 - 최종 결과 DTO 및 PNR 규격 확인
  *
- * 테스트 정책:
- * - Handler의 테스트용 생성자에 처리 함수를 주입한다.
- * - AWS, Secrets Manager, Aurora 및 온프레미스 DB에는 접속하지 않는다.
- * - DB 트랜잭션, 멱등성 및 행 잠금은 별도 MySQL 통합 테스트 대상이다.
+ * 테스트 정책: - Handler의 테스트용 생성자에 처리 함수를 주입한다. - AWS, Secrets Manager, Aurora 및
+ * 온프레미스 DB에는 접속하지 않는다. - DB 트랜잭션, 멱등성 및 행 잠금은 별도 MySQL 통합 테스트 대상이다.
  */
 class ProcessReservationHandlerTest {
 
@@ -43,13 +40,12 @@ class ProcessReservationHandlerTest {
     // JUnit은 기본적으로 테스트 메서드마다 새 인스턴스를 생성한다.
     private final List<ReservationRequest> received = new ArrayList<>();
 
-    private final ProcessReservationHandler handler =
-        new ProcessReservationHandler(received::add);
+    private final ProcessReservationHandler handler
+            = new ProcessReservationHandler(received::add);
 
     // ========================================================
     // 1. 정상 예약 메시지 처리
     // ========================================================
-
     @Test
     void acceptsValidOneWayRequest() {
         ReservationRequest request = signedRequest("request-001", false);
@@ -73,11 +69,9 @@ class ProcessReservationHandlerTest {
         assertEquals(2, received.get(0).passengers().size());
     }
 
-
     // ========================================================
     // 2. SQS 이벤트 및 메시지 검증
     // ========================================================
-
     @Test
     void rejectsMissingOrEmptyEvent() {
         assertRejected(null, "INVALID_SQS_EVENT");
@@ -115,26 +109,24 @@ class ProcessReservationHandlerTest {
 
         // 원래 해시를 유지하고 좌석만 변경하여 변조된 요청을 구성한다.
         ReservationRequest tampered = new ReservationRequest(
-            original.schemaVersion(), original.requestId(), original.cognitoSub(),
-            original.requestHash(), original.passengers(),
-            List.of(new Leg(1001L, List.of(new Assignment(1, "12B"))))
+                original.schemaVersion(), original.requestId(), original.cognitoSub(),
+                original.requestHash(), original.passengers(),
+                List.of(new Leg(1001L, List.of(new Assignment(1, "12B"))))
         );
 
         assertRejected(event(JsonUtils.toJson(tampered)), "REQUEST_HASH_MISMATCH");
     }
 
-
     // ========================================================
     // 3. DB 입력 범위 및 업무 조건 검증
     // ========================================================
-
     @Test
     void rejectsPassengerRefOutsideDatabaseRange() {
 
         // 실제 DTO를 먼저 생성하지 않고 JSON에서 범위를 초과시킨다.
         // Common Layer의 구버전과 범위 검증이 추가된 버전 모두 검증 가능하다.
         assertRejected(event(rawRequest(65536, "request-005")),
-            "INVALID_RESERVATION_REQUEST");
+                "INVALID_RESERVATION_REQUEST");
     }
 
     @Test
@@ -142,7 +134,7 @@ class ProcessReservationHandlerTest {
 
         // 실제 NUL이 아니라 JSON의 유니코드 이스케이프 표현을 전달한다.
         assertRejected(event(rawRequest(1, "request-" + "\\u0000" + "006")),
-            "INVALID_RESERVATION_REQUEST");
+                "INVALID_RESERVATION_REQUEST");
     }
 
     @Test
@@ -169,11 +161,9 @@ class ProcessReservationHandlerTest {
         assertRejected(event(body), "INVALID_RESERVATION_REQUEST");
     }
 
-
     // ========================================================
     // 4. 시스템 오류 및 SQS 재시도 제어
     // ========================================================
-
     @Test
     void propagatesSqlFailureWithoutSensitiveDetails() {
         ProcessReservationHandler failing = new ProcessReservationHandler(request -> {
@@ -184,7 +174,7 @@ class ProcessReservationHandlerTest {
         });
 
         assertProcessingFailure(failing, event(JsonUtils.toJson(
-            signedRequest("request-008", false))));
+                signedRequest("request-008", false))));
         assertEquals(1, received.size());
     }
 
@@ -196,7 +186,7 @@ class ProcessReservationHandlerTest {
         });
 
         assertProcessingFailure(failing, event(JsonUtils.toJson(
-            signedRequest("request-009", false))));
+                signedRequest("request-009", false))));
         assertEquals(1, received.size());
     }
 
@@ -216,7 +206,7 @@ class ProcessReservationHandlerTest {
 
         // 현재 배치 크기는 1이지만 향후 배치 확대 시 첫 실패에서 중단해야 한다.
         assertProcessingFailure(failing, event(JsonUtils.toJson(first),
-            JsonUtils.toJson(second), JsonUtils.toJson(third)));
+                JsonUtils.toJson(second), JsonUtils.toJson(third)));
 
         assertEquals(List.of(first, second), received);
     }
@@ -234,27 +224,25 @@ class ProcessReservationHandlerTest {
         assertEquals(List.of(request, request), received);
     }
 
-
     // ========================================================
     // 5. 예약 결과 DTO 및 PNR 규격 검증
     // ========================================================
-
     @Test
     void createsExpectedResultData() {
 
         assertEquals(Map.of("request_id", "request-011", "status", "CONFIRMED",
-            "reservation_id", 7001L, "pnr", "H7K2Q9"),
-            ReservationResult.confirmed("request-011", 7001L, "H7K2Q9").toResultData());
+                "reservation_id", 7001L, "pnr", "H7K2Q9"),
+                ReservationResult.confirmed("request-011", 7001L, "H7K2Q9").toResultData());
 
         assertEquals(Map.of("request_id", "request-011", "status", "SEAT_CONFLICT",
-            "error", Map.of("code", "SEAT_CONFLICT", "message",
-                "이미 예약되었거나 선택할 수 없는 좌석입니다.")),
-            ReservationResult.seatConflict("request-011").toResultData());
+                "error", Map.of("code", "SEAT_CONFLICT", "message",
+                        "이미 예약되었거나 선택할 수 없는 좌석입니다.")),
+                ReservationResult.seatConflict("request-011").toResultData());
 
         assertEquals(Map.of("request_id", "request-011", "status", "FAILED",
-            "error", Map.of("code", "RESERVATION_FAILED", "message",
-                "예약 처리에 실패했습니다.")),
-            ReservationResult.failed("request-011").toResultData());
+                "error", Map.of("code", "RESERVATION_FAILED", "message",
+                        "예약 처리에 실패했습니다.")),
+                ReservationResult.failed("request-011").toResultData());
     }
 
     @Test
@@ -267,23 +255,21 @@ class ProcessReservationHandlerTest {
         }
     }
 
-
     // ========================================================
     // 6. 공통 테스트 데이터 및 검증 메서드
     // ========================================================
-
     private static ReservationRequest unsignedRequest(String id, boolean roundTrip) {
 
         List<Passenger> passengers = roundTrip
-            ? List.of(new Passenger(1, "김", "하늘"), new Passenger(2, "이", "바다"))
-            : List.of(new Passenger(1, "김", "하늘"));
+                ? List.of(new Passenger(1, "김", "하늘"), new Passenger(2, "이", "바다"))
+                : List.of(new Passenger(1, "김", "하늘"));
 
         List<Leg> legs = roundTrip
-            ? List.of(new Leg(1001L, List.of(new Assignment(1, "12A"),
-                                            new Assignment(2, "12B"))),
-                      new Leg(1002L, List.of(new Assignment(1, "14A"),
-                                            new Assignment(2, "14B"))))
-            : List.of(new Leg(1001L, List.of(new Assignment(1, "12A"))));
+                ? List.of(new Leg(1001L, List.of(new Assignment(1, "12A"),
+                        new Assignment(2, "12B"))),
+                        new Leg(1002L, List.of(new Assignment(1, "14A"),
+                                new Assignment(2, "14B"))))
+                : List.of(new Leg(1001L, List.of(new Assignment(1, "12A"))));
 
         return new ReservationRequest(1, id, SUB, null, passengers, legs);
     }
@@ -294,8 +280,8 @@ class ProcessReservationHandlerTest {
         ReservationRequest unsigned = unsignedRequest(id, roundTrip);
 
         return new ReservationRequest(unsigned.schemaVersion(), unsigned.requestId(),
-            unsigned.cognitoSub(), RequestHashUtils.generateHashHex(unsigned),
-            unsigned.passengers(), unsigned.legs());
+                unsigned.cognitoSub(), RequestHashUtils.generateHashHex(unsigned),
+                unsigned.passengers(), unsigned.legs());
     }
 
     private static String rawRequest(int passengerRef, String requestId) {
@@ -338,7 +324,7 @@ class ProcessReservationHandlerTest {
     private void assertRejected(SQSEvent event, String code) {
 
         IllegalStateException failure = assertThrows(IllegalStateException.class,
-            () -> handler.handleRequest(event, null));
+                () -> handler.handleRequest(event, null));
 
         assertEquals(code, failure.getMessage());
         assertNull(failure.getCause());
@@ -347,10 +333,10 @@ class ProcessReservationHandlerTest {
     }
 
     private static void assertProcessingFailure(ProcessReservationHandler failing,
-                                                SQSEvent event) {
+            SQSEvent event) {
 
         IllegalStateException failure = assertThrows(IllegalStateException.class,
-            () -> failing.handleRequest(event, null));
+                () -> failing.handleRequest(event, null));
 
         assertEquals("RESERVATION_PROCESSING_ERROR", failure.getMessage());
 

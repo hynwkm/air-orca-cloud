@@ -1,10 +1,5 @@
 /* RDS Proxy Reader를 통해 운항편을 조회하고 판매 가능한 좌석 및 최저 운임을 집계하는 클래스 */
-
 package com.airorca;
-
-import com.airorca.common.DatabaseConnection;
-import com.airorca.dto.FlightSearchRequest;
-import com.airorca.dto.FlightSearchResponse;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,52 +17,49 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+import com.airorca.common.DatabaseConnection;
+import com.airorca.dto.FlightSearchRequest;
+import com.airorca.dto.FlightSearchResponse;
+
 /**
- * ============================================================
- * Air Orca - Flight Repository
+ * ============================================================ Air Orca -
+ * Flight Repository
  * ============================================================
  *
- * 역할:
- * - Common Layer를 통한 Aurora MySQL 읽기 전용 연결
- * - 노선 및 출발일에 해당하는 운항 예정 항공편 조회
- * - 좌석 판매 상태와 확정 예약 정보를 기준으로 좌석 및 운임 집계
- * - DB의 UTC 시각을 각 공항 현지 시각으로 변환
+ * 역할: - Common Layer를 통한 Aurora MySQL 읽기 전용 연결 - 노선 및 출발일에 해당하는 운항 예정 항공편 조회 -
+ * 좌석 판매 상태와 확정 예약 정보를 기준으로 좌석 및 운임 집계 - DB의 UTC 시각을 각 공항 현지 시각으로 변환
  *
- * 구현 정책:
- * - ElastiCache 및 DB 변경 작업은 사용하지 않음
- * - 좌석 상태는 GetSeatAvailabilityHandler와 동일한 기준 적용
- * - 검색 결과는 참고용이며 실제 좌석 확정은 예약 처리 Lambda에서 수행
+ * 구현 정책: - ElastiCache 및 DB 변경 작업은 사용하지 않음 - 좌석 상태는 GetSeatAvailabilityHandler와
+ * 동일한 기준 적용 - 검색 결과는 참고용이며 실제 좌석 확정은 예약 처리 Lambda에서 수행
  */
 public final class FlightRepository {
 
     // ========================================================
     // 1. 조회 및 응답 변환 설정
     // ========================================================
-
     // DB의 DATETIME(6) 형식에 맞춰 UTC 검색 기준 시각을 전달한다.
     // 동일한 SQL을 SQLite 테스트에서도 사용할 수 있도록 바인딩한다.
-    private static final DateTimeFormatter DB_TIME_FORMAT =
-        DateTimeFormatter.ofPattern(
-            "uuuu-MM-dd HH:mm:ss.SSSSSS",
-            Locale.ROOT
-        );
+    private static final DateTimeFormatter DB_TIME_FORMAT
+            = DateTimeFormatter.ofPattern(
+                    "uuuu-MM-dd HH:mm:ss.SSSSSS",
+                    Locale.ROOT
+            );
 
     // 프론트엔드에서 사용하는 출도착 시각 표시 형식
-    private static final DateTimeFormatter DISPLAY_TIME_FORMAT =
-        DateTimeFormatter.ofPattern(
-            "HH:mm",
-            Locale.ROOT
-        );
+    private static final DateTimeFormatter DISPLAY_TIME_FORMAT
+            = DateTimeFormatter.ofPattern(
+                    "HH:mm",
+                    Locale.ROOT
+            );
 
     // 프로젝트의 지원 공항별 현지 시간대
     private static final Map<String, ZoneId> AIRPORT_ZONES = Map.of(
-        "GMP", ZoneId.of("Asia/Seoul"),
-        "ICN", ZoneId.of("Asia/Seoul"),
-        "CJU", ZoneId.of("Asia/Seoul"),
-        "NRT", ZoneId.of("Asia/Tokyo"),
-        "KIX", ZoneId.of("Asia/Tokyo")
+            "GMP", ZoneId.of("Asia/Seoul"),
+            "ICN", ZoneId.of("Asia/Seoul"),
+            "CJU", ZoneId.of("Asia/Seoul"),
+            "NRT", ZoneId.of("Asia/Tokyo"),
+            "KIX", ZoneId.of("Asia/Tokyo")
     );
-
 
     // ========================================================
     // 2. 항공편 검색 SQL
@@ -151,14 +143,11 @@ public final class FlightRepository {
             f.flight_id ASC
         """;
 
-
     // ========================================================
     // 3. DB 연결 및 시간 의존성 관리
     // ========================================================
-
     /**
-     * 테스트에서 실제 AWS 대신
-     * 로컬 DB 연결을 전달하기 위한 인터페이스
+     * 테스트에서 실제 AWS 대신 로컬 DB 연결을 전달하기 위한 인터페이스
      */
     @FunctionalInterface
     interface ConnectionProvider {
@@ -166,34 +155,29 @@ public final class FlightRepository {
         Connection open() throws SQLException;
     }
 
-
     // DB Connection 생성 기능
     private final ConnectionProvider connections;
 
     // 항공편 출발 여부를 판단하기 위한 기준 시계
     private final Clock clock;
 
-
     /**
      * 운영 환경에서 사용하는 기본 생성자
      *
-     * Common Layer의 DatabaseConnection을 사용하며
-     * UTC 시스템 시계를 검색 기준으로 사용한다.
+     * Common Layer의 DatabaseConnection을 사용하며 UTC 시스템 시계를 검색 기준으로 사용한다.
      */
     public FlightRepository() {
 
         this(
-            DatabaseConnection::getConnection,
-            Clock.systemUTC()
+                DatabaseConnection::getConnection,
+                Clock.systemUTC()
         );
     }
-
 
     /**
      * 테스트용 DB 연결 및 기준 시각을 주입하는 생성자
      *
-     * 운영용 Secrets Manager 호출 없이
-     * 동일한 검색 로직을 검증할 수 있다.
+     * 운영용 Secrets Manager 호출 없이 동일한 검색 로직을 검증할 수 있다.
      *
      * @param connections 테스트용 DB 연결 제공 객체
      * @param clock 테스트용 기준 시계
@@ -207,11 +191,9 @@ public final class FlightRepository {
         this.clock = Objects.requireNonNull(clock);
     }
 
-
     // ========================================================
     // 4. 항공편 조회
     // ========================================================
-
     /**
      * 검증된 검색 조건으로 운항 예정 항공편을 조회한다.
      *
@@ -226,87 +208,74 @@ public final class FlightRepository {
         Objects.requireNonNull(request, "request");
 
         // 검색 결과를 저장할 항공편 목록
-        List<FlightSearchResponse.Flight> flights =
-            new ArrayList<>();
-
+        List<FlightSearchResponse.Flight> flights
+                = new ArrayList<>();
 
         // 조회 완료 또는 오류 발생 시 JDBC 자원을 자동으로 종료한다.
         try (
-            Connection connection = connections.open();
-
-            PreparedStatement statement =
-                connection.prepareStatement(FLIGHT_QUERY)
-        ) {
+                Connection connection = connections.open(); PreparedStatement statement
+                = connection.prepareStatement(FLIGHT_QUERY)) {
 
             // =================================================
             // 1. 검색 조건 바인딩
             // =================================================
-
             // 입력값을 SQL에 직접 결합하지 않고
             // PreparedStatement를 사용하여 SQL Injection 방지
-
             // 출발 공항 코드
             statement.setString(
-                1,
-                request.originCode()
+                    1,
+                    request.originCode()
             );
 
             // 도착 공항 코드
             statement.setString(
-                2,
-                request.destinationCode()
+                    2,
+                    request.destinationCode()
             );
 
             // 출발 공항 현지 기준 출발일
             statement.setString(
-                3,
-                request.departureDate().toString()
+                    3,
+                    request.departureDate().toString()
             );
-
 
             // =================================================
             // 2. 현재 UTC 시각 바인딩
             // =================================================
-
             // 조회 시점의 UTC 시각을 기준으로
             // 이미 출발한 항공편을 검색 결과에서 제외한다.
             LocalDateTime nowUtc = LocalDateTime.ofInstant(
-                clock.instant(),
-                ZoneOffset.UTC
+                    clock.instant(),
+                    ZoneOffset.UTC
             );
 
             statement.setString(
-                4,
-                nowUtc.format(DB_TIME_FORMAT)
+                    4,
+                    nowUtc.format(DB_TIME_FORMAT)
             );
-
 
             // =================================================
             // 3. SQL 실행 및 검색 결과 변환
             // =================================================
-
             try (ResultSet rows = statement.executeQuery()) {
 
                 while (rows.next()) {
 
                     // 조회된 항공편을 응답 DTO로 변환
                     flights.add(
-                        mapFlight(rows)
+                            mapFlight(rows)
                     );
                 }
             }
         }
 
-
         // 검색 결과가 없더라도 빈 항공편 목록을 반환한다.
         return new FlightSearchResponse(flights);
     }
 
-
     // ========================================================
     // 5. DB 조회 결과 변환
     // ========================================================
-
     /**
      * 조회된 항공편 한 건을 프론트엔드 응답 형식으로 변환한다.
      *
@@ -325,16 +294,14 @@ public final class FlightRepository {
         if (id <= 0) {
 
             throw new SQLException(
-                "Invalid flight ID."
+                    "Invalid flight ID."
             );
         }
-
 
         // 출발지 및 도착지 조회
         String from = row.getString("origin_code");
 
         String to = row.getString("destination_code");
-
 
         // JDBC getLong은 SQL NULL을 0으로 반환하므로
         // wasNull()을 사용하여 실제 NULL과 0을 구분한다.
@@ -343,54 +310,37 @@ public final class FlightRepository {
         // 매진 또는 좌석 미등록 항공편의 최저 운임은 null로 유지
         Long fare = row.wasNull() ? null : fareValue;
 
-
         // DB 조회 결과를 FlightSearchResponse 내부 record로 변환
         return new FlightSearchResponse.Flight(
-
-            id,
-
-            row.getString("flight_no"),
-
-            from,
-
-            to,
-
-            LocalDate.parse(
-                row.getString("departure_local_date")
-            ),
-
-            toLocalTime(
-                row.getString("departure_at_utc"),
-                from
-            ),
-
-            toLocalTime(
-                row.getString("arrival_at_utc"),
-                to
-            ),
-
-            resolveAircraftModel(from, to),
-
-            row.getInt("capacity"),
-
-            row.getInt("available"),
-
-            fare,
-
-            row.getInt("blocked"),
-
-            row.getInt("confirmed")
+                id,
+                row.getString("flight_no"),
+                from,
+                to,
+                LocalDate.parse(
+                        row.getString("departure_local_date")
+                ),
+                toLocalTime(
+                        row.getString("departure_at_utc"),
+                        from
+                ),
+                toLocalTime(
+                        row.getString("arrival_at_utc"),
+                        to
+                ),
+                resolveAircraftModel(from, to),
+                row.getInt("capacity"),
+                row.getInt("available"),
+                fare,
+                row.getInt("blocked"),
+                row.getInt("confirmed")
         );
     }
-
 
     // ========================================================
     // 6. UTC 시각 변환
     // ========================================================
-
     /**
-     * DB에 UTC로 저장된 DATETIME을
-     * 공항별 현지 시각(HH:mm)으로 변환한다.
+     * DB에 UTC로 저장된 DATETIME을 공항별 현지 시각(HH:mm)으로 변환한다.
      *
      * @param utcValue DB에 저장된 UTC 시각 문자열
      * @param airportCode 출발 또는 도착 공항 코드
@@ -404,16 +354,14 @@ public final class FlightRepository {
         // 공항 코드에 해당하는 시간대 조회
         ZoneId zone = AIRPORT_ZONES.get(airportCode);
 
-
         // 지원 공항이 추가되면 시간대 매핑도 함께 추가해야 한다.
         // 알 수 없는 시간대를 임의로 한국 시간으로 표시하지 않는다.
         if (zone == null) {
 
             throw new SQLException(
-                "Unsupported airport time zone."
+                    "Unsupported airport time zone."
             );
         }
-
 
         // DATETIME은 시간대가 없는 값이므로
         // DB 저장 규칙에 따라 UTC로 해석한다.
@@ -421,29 +369,24 @@ public final class FlightRepository {
         // JDBC 문자열 형식을 사용하여
         // MySQL과 SQLite에서 동일하게 처리한다.
         LocalDateTime utc = LocalDateTime.parse(
-            utcValue.replace(' ', 'T')
+                utcValue.replace(' ', 'T')
         );
-
 
         // UTC 시각을 해당 공항의 현지 시간대로 변환
         return utc.atOffset(ZoneOffset.UTC)
-            .atZoneSameInstant(zone)
-            .format(DISPLAY_TIME_FORMAT);
+                .atZoneSameInstant(zone)
+                .format(DISPLAY_TIME_FORMAT);
     }
-
 
     // ========================================================
     // 7. 항공기 기종 매핑
     // ========================================================
-
     /**
      * 출발지 및 도착지를 기준으로 항공기 기종을 반환한다.
      *
-     * 현재 DB에는 항공기 기종 컬럼이 없으므로
-     * 기존 프론트엔드 app/main.js의 노선별 설정을 사용한다.
+     * 현재 DB에는 항공기 기종 컬럼이 없으므로 기존 프론트엔드 app/main.js의 노선별 설정을 사용한다.
      *
-     * 역방향 노선에도 동일한 기종을 적용한다.
-     * 전체 좌석 수는 하드코딩하지 않고 DB 집계값을 사용한다.
+     * 역방향 노선에도 동일한 기종을 적용한다. 전체 좌석 수는 하드코딩하지 않고 DB 집계값을 사용한다.
      *
      * @param from 출발 공항 코드
      * @param to 도착 공항 코드
@@ -457,17 +400,16 @@ public final class FlightRepository {
 
             // 김포 ↔ 제주
             // 인천 ↔ 오사카(간사이)
-            case "GMP-CJU",
-                 "CJU-GMP",
-                 "ICN-KIX",
-                 "KIX-ICN" -> "737-8 7E";
+            case "GMP-CJU", "CJU-GMP", "ICN-KIX", "KIX-ICN" ->
+                "737-8 7E";
 
             // 인천 ↔ 도쿄(나리타)
-            case "ICN-NRT",
-                 "NRT-ICN" -> "737-8 7B";
+            case "ICN-NRT", "NRT-ICN" ->
+                "737-8 7B";
 
             // 기종 정보가 정의되지 않은 노선
-            default -> "UNKNOWN";
+            default ->
+                "UNKNOWN";
         };
     }
 }

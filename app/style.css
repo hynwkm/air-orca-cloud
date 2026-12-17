@@ -50,7 +50,7 @@ button {
 
 button:disabled {
   cursor: not-allowed;
-  opacity: .6;
+  opacity: 0.6;
 }
 
 a {
@@ -152,7 +152,7 @@ table {
   white-space: nowrap;
   font-size: 24px;
   font-weight: 800;
-  letter-spacing: -.7px;
+  letter-spacing: -0.7px;
   color: var(--navy);
 }
 
@@ -218,7 +218,7 @@ table {
   top: 0;
   height: 100%;
   width: 65%;
-  opacity: .96;
+  opacity: 0.96;
 }
 
 @media (width <= 800px) {
@@ -239,7 +239,7 @@ table {
   }
 
   .hero-art {
-    opacity: .25;
+    opacity: 0.25;
   }
 
   .hero h1 {
@@ -310,7 +310,7 @@ table {
 
 .fields {
   display: grid;
-  grid-template-columns: 1.2fr auto 1.2fr 1.1fr 1.1fr .75fr auto;
+  grid-template-columns: 1.2fr auto 1.2fr 1.1fr 1.1fr 0.75fr auto;
   align-items: end;
   gap: 12px;
 }
@@ -410,7 +410,7 @@ table {
 .section h2 {
   margin: 0;
   font-size: 26px;
-  letter-spacing: -.7px;
+  letter-spacing: -0.7px;
 }
 
 .section-head p {
@@ -719,7 +719,7 @@ table {
 .receipt-id {
   font-size: 24px;
   font-weight: 700;
-  letter-spacing: .12em;
+  letter-spacing: 0.12em;
 }
 
 .receipt-actions,
@@ -747,7 +747,7 @@ table {
 }
 
 .fields:has(#return-field[hidden]) {
-  grid-template-columns: 1.2fr auto 1.2fr 1.1fr .75fr auto;
+  grid-template-columns: 1.2fr auto 1.2fr 1.1fr 0.75fr auto;
 }
 
 .muted,
@@ -800,7 +800,7 @@ table {
   display: block;
 }
 
-.flight-card>strong,
+.flight-card > strong,
 #layout-meta {
   color: var(--blue);
   font-weight: 700;
@@ -893,7 +893,7 @@ table {
 /* 행 번호를 가운데 통로에 두고 좌우에 세 좌석씩 배치 */
 .seat-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) .85fr repeat(3, 1fr);
+  grid-template-columns: repeat(3, 1fr) 0.85fr repeat(3, 1fr);
   align-items: center;
   gap: 4px;
   margin-bottom: 7px;
@@ -907,7 +907,7 @@ table {
   color: #586e80;
 }
 
-.seat-row> :nth-child(5) {
+.seat-row > :nth-child(5) {
   display: none;
 }
 
@@ -1031,7 +1031,7 @@ table {
     gap: 8px;
   }
 
-  .flight-card>strong {
+  .flight-card > strong {
     grid-column: 2;
   }
 

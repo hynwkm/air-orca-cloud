@@ -1,10 +1,6 @@
 /* 예약 요청을 저장하고 사용자의 예약 결과와 목록을 조회하는 클래스 */
 package com.airorca;
 
-import com.airorca.common.DatabaseConnection;
-import com.airorca.common.RequestHashUtils;
-import com.airorca.common.dto.ReservationRequest;
-
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -13,17 +9,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.airorca.common.DatabaseConnection;
+import com.airorca.common.RequestHashUtils;
+import com.airorca.common.dto.ReservationRequest;
+
 /**
- * ============================================================
- * Air Orca - Booking Repository
+ * ============================================================ Air Orca -
+ * Booking Repository
  * ============================================================
  *
- * 역할
- * - 같은 사용자가 같은 요청 ID로 다시 결제하면 예약 내용의 해시를 비교한다.
- * - 예약이 확정되면 예약 원장에서 예약번호(PNR)를 가져온다.
+ * 역할 - 같은 사용자가 같은 요청 ID로 다시 결제하면 예약 내용의 해시를 비교한다. - 예약이 확정되면 예약 원장에서 예약번호(PNR)를
+ * 가져온다.
  *
- * 구현 정책
- * - 요청 등록과 조회 토큰 교체를 한 트랜잭션으로 처리한다.
+ * 구현 정책 - 요청 등록과 조회 토큰 교체를 한 트랜잭션으로 처리한다.
  */
 class BookingRepository {
     // ========================================================
@@ -31,6 +29,7 @@ class BookingRepository {
     // ========================================================
 
     record Booking(String requestId, String status, Long reservationId, String pnr) {
+
     }
 
     static class HashMismatchException extends Exception {
@@ -38,13 +37,13 @@ class BookingRepository {
 
     @FunctionalInterface
     interface ConnectionProvider {
+
         Connection open() throws SQLException;
     }
 
     // ========================================================
     // 2. 예약 요청 등록·조회 및 예약 목록 조회 SQL
     // ========================================================
-
     // 동시 최초 접수는 복합 PK로 직렬화한다. 중복 시 기존 해시와 상태를 덮어쓰지 않는다.
     private static final String REGISTER = """
             INSERT INTO booking_request
@@ -84,7 +83,6 @@ class BookingRepository {
     // ========================================================
     // 3. Common Layer를 통한 DB 연결
     // ========================================================
-
     private final ConnectionProvider connections;
 
     BookingRepository() {
@@ -98,7 +96,6 @@ class BookingRepository {
     // ========================================================
     // 4. 예약 요청 등록과 중복 확인
     // ========================================================
-
     Booking register(ReservationRequest request, byte[] tokenHash) throws SQLException, HashMismatchException {
         byte[] requestHash = RequestHashUtils.hexToBytes(request.requestHash());
         try (Connection db = connections.open()) {
@@ -176,10 +173,8 @@ class BookingRepository {
     // ========================================================
     // 5. 조회 토큰으로 예약 처리 결과 확인
     // ========================================================
-
     Booking find(String sub, byte[] tokenHash) throws SQLException {
-        try (Connection db = connections.open();
-                var select = db.prepareStatement(LOOKUP + " AND b.confirmation_token_hash = ?")) {
+        try (Connection db = connections.open(); var select = db.prepareStatement(LOOKUP + " AND b.confirmation_token_hash = ?")) {
             select.setString(1, sub);
             select.setBytes(2, tokenHash);
             try (var rows = select.executeQuery()) {
@@ -210,7 +205,6 @@ class BookingRepository {
     // ========================================================
     // 6. 예약별로 항공편과 좌석을 묶어 목록 생성
     // ========================================================
-
     List<Map<String, Object>> list(String sub) throws SQLException {
         try (Connection db = connections.open(); var select = db.prepareStatement(RESERVATIONS)) {
             select.setString(1, sub);

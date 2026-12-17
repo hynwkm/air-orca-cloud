@@ -1,8 +1,13 @@
 /* 예약 접수 Lambda를 호출하고 SQS 전송 결과를 확인하는 클래스 */
 package com.airorca;
 
+import java.time.Duration;
+import java.util.Map;
+import java.util.function.Function;
+
 import com.airorca.common.JsonUtils;
 import com.airorca.common.dto.ReservationRequest;
+
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.retries.StandardRetryStrategy;
 import software.amazon.awssdk.services.lambda.LambdaClient;
@@ -10,22 +15,16 @@ import software.amazon.awssdk.services.lambda.model.InvocationType;
 import software.amazon.awssdk.services.lambda.model.InvokeRequest;
 import software.amazon.awssdk.services.lambda.model.InvokeResponse;
 
-import java.time.Duration;
-import java.util.Map;
-import java.util.function.Function;
-
 // DB 커밋 이후 Create Reservation의 SQS 접수 결과까지만 기다린다.
 /**
- * ============================================================
- * Air Orca - Reservation Invoker
+ * ============================================================ Air Orca -
+ * Reservation Invoker
  * ============================================================
  *
- * 역할
- * - CREATE_RESERVATION_FUNCTION_NAME에 지정된 함수로 예약 정보를 전송한다.
- * - 응답의 요청 ID, ACCEPTED 상태, SQS 메시지 ID를 확인한다.
+ * 역할 - CREATE_RESERVATION_FUNCTION_NAME에 지정된 함수로 예약 정보를 전송한다. - 응답의 요청 ID,
+ * ACCEPTED 상태, SQS 메시지 ID를 확인한다.
  *
- * 구현 정책
- * - 호출 결과가 불확실하면 false를 반환해 결제 Lambda가 재시도를 안내하도록 한다.
+ * 구현 정책 - 호출 결과가 불확실하면 false를 반환해 결제 Lambda가 재시도를 안내하도록 한다.
  */
 final class ReservationInvoker {
     // ========================================================
@@ -49,7 +48,6 @@ final class ReservationInvoker {
     // ========================================================
     // 2. AWS Lambda 클라이언트 초기화와 재사용
     // ========================================================
-
     // 결과 조회와 결제 거절에는 SDK 초기화가 필요 없다. 첫 호출 이후에는 클라이언트를 재사용한다.
     private static synchronized LambdaClient client() {
         if (client == null) {
@@ -64,7 +62,6 @@ final class ReservationInvoker {
     // ========================================================
     // 3. 예약 접수 Lambda 동기 호출과 응답 검증
     // ========================================================
-
     boolean submit(ReservationRequest request) {
         if (functionName == null || functionName.isBlank()) {
             return false;

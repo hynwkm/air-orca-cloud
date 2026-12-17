@@ -1,8 +1,5 @@
 package com.airorca;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
@@ -10,7 +7,11 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+
 abstract class BookingDatabaseFixture {
+
     private final String url = "jdbc:sqlite:file:" + UUID.randomUUID() + "?mode=memory&cache=shared";
     final BookingRepository repository = new BookingRepository(this::openConnection);
     Connection fixture;
@@ -53,7 +54,7 @@ abstract class BookingDatabaseFixture {
     // SQLite가 지원하지 않는 MySQL 문법만 치환한다. 실제 행 잠금 경쟁은 Aurora 통합 테스트 대상이다.
     private Connection openConnection() throws SQLException {
         Connection db = DriverManager.getConnection(url);
-        return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class },
+        return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Connection.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("prepareStatement")) {
                         args[0] = ((String) args[0]).replace("FOR UPDATE", "")

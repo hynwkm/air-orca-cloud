@@ -1,19 +1,10 @@
 /* 결제 Lambda가 보낸 예약 요청을 검증하고 SQS FIFO 큐에 전달하는 Lambda */
 package com.airorca;
 
-import com.airorca.common.JsonUtils;
-import com.airorca.common.RequestHashUtils;
-import com.airorca.common.dto.ReservationRequest;
-import com.amazonaws.services.lambda.runtime.Context;
-import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
-import software.amazon.awssdk.retries.StandardRetryStrategy;
-import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
-import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -25,19 +16,26 @@ import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
+import com.airorca.common.JsonUtils;
+import com.airorca.common.RequestHashUtils;
+import com.airorca.common.dto.ReservationRequest;
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+
+import software.amazon.awssdk.retries.StandardRetryStrategy;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
+import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
 
 /**
- * ============================================================
- * Air Orca - Create Reservation Handler
+ * ============================================================ Air Orca -
+ * Create Reservation Handler
  * ============================================================
  *
- * 역할
- * - 승객과 구간별 좌석 배정을 확인하고 예약 내용으로 해시를 다시 계산해 비교한다.
- * - SQS 전송에 성공하면 결제 Lambda에 ACCEPTED와 메시지 ID를 돌려준다.
+ * 역할 - 승객과 구간별 좌석 배정을 확인하고 예약 내용으로 해시를 다시 계산해 비교한다. - SQS 전송에 성공하면 결제 Lambda에
+ * ACCEPTED와 메시지 ID를 돌려준다.
  *
- * 구현 정책
- * - 접수 단계에서는 좌석을 확정하지 않는다. 예약 처리 Lambda가 큐에서 요청을 읽어 확정한다.
+ * 구현 정책 - 접수 단계에서는 좌석을 확정하지 않는다. 예약 처리 Lambda가 큐에서 요청을 읽어 확정한다.
  */
 public class CreateReservationHandler implements RequestStreamHandler {
     // ========================================================
@@ -61,6 +59,7 @@ public class CreateReservationHandler implements RequestStreamHandler {
 
     // 실행 환경마다 클라이언트를 재사용하고 Lambda 제한 시간(10초) 안에 재시도를 마친다.
     private static class SqsHolder {
+
         private static final SqsClient CLIENT = SqsClient.builder()
                 .overrideConfiguration(
                         config -> config.retryStrategy(StandardRetryStrategy.builder().maxAttempts(2).build())
@@ -71,7 +70,6 @@ public class CreateReservationHandler implements RequestStreamHandler {
     // ========================================================
     // 2. 결제 Lambda와 주고받는 JSON 처리
     // ========================================================
-
     @Override
     public void handleRequest(InputStream input, OutputStream output, Context context) throws IOException {
         // 결제 Lambda가 인증 후 직접 전달한 JSON을 공통 snake_case 규칙으로 읽고 쓴다.
@@ -82,7 +80,6 @@ public class CreateReservationHandler implements RequestStreamHandler {
     // ========================================================
     // 3. 예약 요청 검증과 SQS FIFO 전송
     // ========================================================
-
     private Map<String, Object> submit(String json) {
         ReservationRequest request;
         try {
@@ -134,7 +131,6 @@ public class CreateReservationHandler implements RequestStreamHandler {
     // ========================================================
     // 4. 승객 및 구간별 좌석 배정 검증
     // ========================================================
-
     private static boolean validItinerary(ReservationRequest request) {
         if (request.passengers() == null || request.passengers().isEmpty() || request.passengers().size() > 5
                 || request.legs() == null || request.legs().isEmpty() || request.legs().size() > 2) {
@@ -177,7 +173,6 @@ public class CreateReservationHandler implements RequestStreamHandler {
     // ========================================================
     // 5. FIFO 메시지 식별자 검증과 해시 생성
     // ========================================================
-
     private static boolean validId(String value, int limit) {
         // 두 식별자를 결합할 때 사용하는 구분 바이트는 입력에서 제외한다.
         return fits(value, limit) && value.indexOf('\0') < 0;
@@ -195,7 +190,6 @@ public class CreateReservationHandler implements RequestStreamHandler {
     // ========================================================
     // 6. 입력 오류와 큐 전송 실패 응답 생성
     // ========================================================
-
     private static Map<String, Object> invalidInput(String requestId) {
         return failure(requestId, "INVALID_INPUT", "예약 요청 정보를 확인해 주세요.");
     }

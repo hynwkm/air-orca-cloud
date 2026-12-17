@@ -1,5 +1,4 @@
 /* 예약 요청에 필요한 사용자 식별자, 승객 정보, 항공편 정보, 좌석 배정 정보 및 요청 해시를 공통 데이터 구조로 관리 */
-
 package com.airorca.common.dto;
 
 import java.text.Normalizer;
@@ -9,56 +8,39 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
+ * ============================================================ Air Orca -
+ * Common Reservation Request DTO
  * ============================================================
- * Air Orca - Common Reservation Request DTO
- * ============================================================
  *
- * 역할:
- * - Lambda 간 예약 요청 데이터 구조 통일
- * - Handle Payment에서 생성한 예약 요청 전달
- * - Create Reservation의 SQS 메시지 생성에 사용
- * - Process Reservation의 예약 처리 데이터 제공
- * - 요청 해시 생성 및 검증에 필요한 데이터 제공
+ * 역할: - Lambda 간 예약 요청 데이터 구조 통일 - Handle Payment에서 생성한 예약 요청 전달 - Create
+ * Reservation의 SQS 메시지 생성에 사용 - Process Reservation의 예약 처리 데이터 제공 - 요청 해시 생성 및
+ * 검증에 필요한 데이터 제공
  *
- * 구현 정책:
- * - Java 21 record를 사용하여 불변 객체 구성
- * - Passenger, Leg, Assignment를 내부 record로 관리
- * - 최초 해시 생성 시 requestHash의 NULL 허용
- * - 승객 및 좌석 배정 정보의 기본 유효성 검증
- * - List 방어적 복사를 통한 데이터 변경 방지
+ * 구현 정책: - Java 21 record를 사용하여 불변 객체 구성 - Passenger, Leg, Assignment를 내부
+ * record로 관리 - 최초 해시 생성 시 requestHash의 NULL 허용 - 승객 및 좌석 배정 정보의 기본 유효성 검증 -
+ * List 방어적 복사를 통한 데이터 변경 방지
  *
- * 사용 대상:
- * - handle_payment
- * - create_reservation
- * - process_reservation
+ * 사용 대상: - handle_payment - create_reservation - process_reservation
  */
 public record ReservationRequest(
-
-    // 예약 요청 메시지 규격 버전
-    int schemaVersion,
-
-    // 예약 요청 고유 식별자
-    String requestId,
-
-    // Cognito에서 인증한 예약 소유자 식별자
-    String cognitoSub,
-
-    // 예약 요청 SHA-256 해시
-    // 최초 객체 생성 시에는 NULL을 허용한다.
-    String requestHash,
-
-    // 예약에 포함된 승객 목록
-    List<Passenger> passengers,
-
-    // 항공편 구간 및 좌석 배정 목록
-    List<Leg> legs
-
-) {
+        // 예약 요청 메시지 규격 버전
+        int schemaVersion,
+        // 예약 요청 고유 식별자
+        String requestId,
+        // Cognito에서 인증한 예약 소유자 식별자
+        String cognitoSub,
+        // 예약 요청 SHA-256 해시
+        // 최초 객체 생성 시에는 NULL을 허용한다.
+        String requestHash,
+        // 예약에 포함된 승객 목록
+        List<Passenger> passengers,
+        // 항공편 구간 및 좌석 배정 목록
+        List<Leg> legs
+        ) {
 
     // ========================================================
     // 1. 예약 요청 기본 제한값
     // ========================================================
-
     // 현재 지원하는 예약 요청 메시지 버전
     private static final int SUPPORTED_SCHEMA_VERSION = 1;
 
@@ -79,90 +61,77 @@ public record ReservationRequest(
     // SHA-256 소문자 HEX 문자열 형식
     private static final String HASH_PATTERN = "[0-9a-f]{64}";
 
-
     /**
      * ReservationRequest Compact Constructor
      *
      * 예약 요청 객체 생성 시 기본 데이터 검증을 수행한다.
      *
-     * requestHash는 최초 해시 생성 과정에서
-     * 아직 존재하지 않을 수 있으므로 NULL을 허용한다.
+     * requestHash는 최초 해시 생성 과정에서 아직 존재하지 않을 수 있으므로 NULL을 허용한다.
      */
     public ReservationRequest {
 
         // ====================================================
         // 1. 메시지 규격 버전 검증
         // ====================================================
-
         if (schemaVersion != SUPPORTED_SCHEMA_VERSION) {
 
             throw new IllegalArgumentException(
-                "Unsupported reservation schema version."
+                    "Unsupported reservation schema version."
             );
         }
-
 
         // ====================================================
         // 2. 예약 요청 식별자 검증
         // ====================================================
-
         validateText(
-            requestId,
-            MAX_REQUEST_ID_LENGTH,
-            "requestId"
+                requestId,
+                MAX_REQUEST_ID_LENGTH,
+                "requestId"
         );
-
 
         // ====================================================
         // 3. Cognito 사용자 식별자 검증
         // ====================================================
-
         validateText(
-            cognitoSub,
-            MAX_COGNITO_SUB_LENGTH,
-            "cognitoSub"
+                cognitoSub,
+                MAX_COGNITO_SUB_LENGTH,
+                "cognitoSub"
         );
-
 
         // ====================================================
         // 4. 요청 해시 형식 검증
         // ====================================================
-
         // 최초 해시 생성 시 NULL 허용
         // NULL이 아닌 경우 SHA-256 HEX 형식 검증
         if (requestHash != null
                 && !requestHash.matches(HASH_PATTERN)) {
 
             throw new IllegalArgumentException(
-                "Request hash must be a lowercase "
+                    "Request hash must be a lowercase "
                     + "64-character SHA-256 HEX string."
             );
         }
 
-
         // ====================================================
         // 5. 승객 및 항공편 구간 목록 검증
         // ====================================================
-
         passengers = copyRequiredList(
-            passengers,
-            MIN_PASSENGERS,
-            MAX_PASSENGERS,
-            "passengers"
+                passengers,
+                MIN_PASSENGERS,
+                MAX_PASSENGERS,
+                "passengers"
         );
 
         legs = copyRequiredList(
-            legs,
-            MIN_LEGS,
-            MAX_LEGS,
-            "legs"
+                legs,
+                MIN_LEGS,
+                MAX_LEGS,
+                "legs"
         );
-
 
         // ====================================================
         // 6. 승객 식별 번호 중복 검증
         // ====================================================
-
         Set<Integer> passengerRefs = new HashSet<>();
 
         for (Passenger passenger : passengers) {
@@ -172,16 +141,14 @@ public record ReservationRequest(
                     passenger.passengerRef())) {
 
                 throw new IllegalArgumentException(
-                    "Duplicate passenger reference."
+                        "Duplicate passenger reference."
                 );
             }
         }
 
-
         // ====================================================
         // 7. 항공편 및 좌석 배정 관계 검증
         // ====================================================
-
         Set<Long> flightIds = new HashSet<>();
 
         for (Leg leg : legs) {
@@ -190,7 +157,7 @@ public record ReservationRequest(
             if (!flightIds.add(leg.flightId())) {
 
                 throw new IllegalArgumentException(
-                    "Duplicate flight ID."
+                        "Duplicate flight ID."
                 );
             }
 
@@ -198,7 +165,7 @@ public record ReservationRequest(
             if (leg.assignments().size() != passengers.size()) {
 
                 throw new IllegalArgumentException(
-                    "Every passenger must have one seat "
+                        "Every passenger must have one seat "
                         + "assignment per flight."
                 );
             }
@@ -210,7 +177,7 @@ public record ReservationRequest(
                         assignment.passengerRef())) {
 
                     throw new IllegalArgumentException(
-                        "Seat assignment references "
+                            "Seat assignment references "
                             + "an unknown passenger."
                     );
                 }
@@ -218,11 +185,9 @@ public record ReservationRequest(
         }
     }
 
-
     // ========================================================
     // 2. Passenger 내부 DTO
     // ========================================================
-
     /**
      * 예약에 포함된 실제 탑승객 정보
      *
@@ -233,17 +198,13 @@ public record ReservationRequest(
      * @param givenName 탑승객 이름
      */
     public record Passenger(
-
-        // 예약 요청 내 승객 식별 번호
-        int passengerRef,
-
-        // 탑승객 성
-        String familyName,
-
-        // 탑승객 이름
-        String givenName
-
-    ) {
+            // 예약 요청 내 승객 식별 번호
+            int passengerRef,
+            // 탑승객 성
+            String familyName,
+            // 탑승객 이름
+            String givenName
+            ) {
 
         /**
          * Passenger Compact Constructor
@@ -256,7 +217,7 @@ public record ReservationRequest(
             if (passengerRef < 1 || passengerRef > 65535) {
 
                 throw new IllegalArgumentException(
-                    "Passenger reference must be positive."
+                        "Passenger reference must be positive."
                 );
             }
 
@@ -267,43 +228,37 @@ public record ReservationRequest(
 
             // 탑승객 성 유효성 검증
             validateText(
-                familyName,
-                MAX_NAME_LENGTH,
-                "familyName"
+                    familyName,
+                    MAX_NAME_LENGTH,
+                    "familyName"
             );
 
             // 탑승객 이름 유효성 검증
             validateText(
-                givenName,
-                MAX_NAME_LENGTH,
-                "givenName"
+                    givenName,
+                    MAX_NAME_LENGTH,
+                    "givenName"
             );
         }
     }
 
-
     // ========================================================
     // 3. Leg 내부 DTO
     // ========================================================
-
     /**
      * 예약에 포함된 항공편 구간 정보
      *
-     * 편도 예약은 1개 구간,
-     * 왕복 예약은 2개 구간으로 구성한다.
+     * 편도 예약은 1개 구간, 왕복 예약은 2개 구간으로 구성한다.
      *
      * @param flightId 항공편 고유 식별자
      * @param assignments 해당 항공편의 승객별 좌석 배정 목록
      */
     public record Leg(
-
-        // 항공편 고유 식별자
-        long flightId,
-
-        // 해당 항공편의 승객별 좌석 배정 목록
-        List<Assignment> assignments
-
-    ) {
+            // 항공편 고유 식별자
+            long flightId,
+            // 해당 항공편의 승객별 좌석 배정 목록
+            List<Assignment> assignments
+            ) {
 
         /**
          * Leg Compact Constructor
@@ -316,27 +271,25 @@ public record ReservationRequest(
             if (flightId < 1) {
 
                 throw new IllegalArgumentException(
-                    "Flight ID must be positive."
+                        "Flight ID must be positive."
                 );
             }
 
             // 좌석 배정 목록 검증 및 방어적 복사
             assignments = copyRequiredList(
-                assignments,
-                MIN_PASSENGERS,
-                MAX_PASSENGERS,
-                "assignments"
+                    assignments,
+                    MIN_PASSENGERS,
+                    MAX_PASSENGERS,
+                    "assignments"
             );
 
-
             // 동일 항공편 내 중복 승객 배정 검증
-            Set<Integer> assignedPassengerRefs =
-                new HashSet<>();
+            Set<Integer> assignedPassengerRefs
+                    = new HashSet<>();
 
             // 동일 항공편 내 중복 좌석 배정 검증
-            Set<String> assignedSeats =
-                new HashSet<>();
-
+            Set<String> assignedSeats
+                    = new HashSet<>();
 
             for (Assignment assignment : assignments) {
 
@@ -346,7 +299,7 @@ public record ReservationRequest(
                         assignment.passengerRef())) {
 
                     throw new IllegalArgumentException(
-                        "Passenger has multiple seat "
+                            "Passenger has multiple seat "
                             + "assignments for the same flight."
                     );
                 }
@@ -357,7 +310,7 @@ public record ReservationRequest(
                         assignment.seatNo())) {
 
                     throw new IllegalArgumentException(
-                        "Duplicate seat assignment "
+                            "Duplicate seat assignment "
                             + "for the same flight."
                     );
                 }
@@ -365,11 +318,9 @@ public record ReservationRequest(
         }
     }
 
-
     // ========================================================
     // 4. Assignment 내부 DTO
     // ========================================================
-
     /**
      * 항공편 구간별 승객 좌석 배정 정보
      *
@@ -377,14 +328,11 @@ public record ReservationRequest(
      * @param seatNo 배정된 항공기 좌석 번호
      */
     public record Assignment(
-
-        // 좌석을 배정받을 승객 식별 번호
-        int passengerRef,
-
-        // 항공기 좌석 번호
-        String seatNo
-
-    ) {
+            // 좌석을 배정받을 승객 식별 번호
+            int passengerRef,
+            // 항공기 좌석 번호
+            String seatNo
+            ) {
 
         /**
          * Assignment Compact Constructor
@@ -397,7 +345,7 @@ public record ReservationRequest(
             if (passengerRef < 1) {
 
                 throw new IllegalArgumentException(
-                    "Passenger reference must be positive."
+                        "Passenger reference must be positive."
                 );
             }
 
@@ -407,23 +355,20 @@ public record ReservationRequest(
 
             // 좌석 번호 유효성 검증
             validateText(
-                seatNo,
-                MAX_SEAT_NO_LENGTH,
-                "seatNo"
+                    seatNo,
+                    MAX_SEAT_NO_LENGTH,
+                    "seatNo"
             );
         }
     }
 
-
     // ========================================================
     // 5. 공통 문자열 검증 메서드
     // ========================================================
-
     /**
      * 필수 문자열 유효성 검증
      *
-     * NULL, 빈 문자열, 공백 문자열 및
-     * 최대 길이를 초과한 문자열을 거부한다.
+     * NULL, 빈 문자열, 공백 문자열 및 최대 길이를 초과한 문자열을 거부한다.
      *
      * @param value 검증 대상 문자열
      * @param maxLength 최대 허용 문자 수
@@ -438,7 +383,7 @@ public record ReservationRequest(
         if (value == null || value.isBlank()) {
 
             throw new IllegalArgumentException(
-                fieldName + " must not be blank."
+                    fieldName + " must not be blank."
             );
         }
 
@@ -446,31 +391,27 @@ public record ReservationRequest(
         if (value.indexOf('\0') >= 0) {
 
             throw new IllegalArgumentException(
-                fieldName + " must not contain NUL characters."
+                    fieldName + " must not contain NUL characters."
             );
         }
-
 
         // Unicode 문자 단위로 최대 길이 검증
         if (value.codePointCount(0, value.length())
                 > maxLength) {
 
             throw new IllegalArgumentException(
-                fieldName + " exceeds maximum length."
+                    fieldName + " exceeds maximum length."
             );
         }
     }
 
-
     // ========================================================
     // 6. 승객 이름 정규화
     // ========================================================
-
     /**
      * 승객 이름 정규화
      *
-     * 앞뒤 공백을 제거하고 Unicode NFC 형식으로 통일한다.
-     * 이름 내부 공백 및 영문 대소문자는 유지한다.
+     * 앞뒤 공백을 제거하고 Unicode NFC 형식으로 통일한다. 이름 내부 공백 및 영문 대소문자는 유지한다.
      *
      * @param name 원본 탑승객 이름
      * @return 정규화된 탑승객 이름
@@ -483,24 +424,20 @@ public record ReservationRequest(
         }
 
         return Normalizer.normalize(
-            name.strip(),
-            Normalizer.Form.NFC
+                name.strip(),
+                Normalizer.Form.NFC
         );
     }
-
 
     // ========================================================
     // 7. 좌석 번호 정규화
     // ========================================================
-
     /**
      * 좌석 번호 정규화
      *
-     * 예:
-     * " 12a " -> "12A"
+     * 예: " 12a " -> "12A"
      *
-     * Locale.ROOT를 사용하여 실행 환경의
-     * 언어 설정에 영향을 받지 않도록 구성한다.
+     * Locale.ROOT를 사용하여 실행 환경의 언어 설정에 영향을 받지 않도록 구성한다.
      *
      * @param seatNo 원본 좌석 번호
      * @return 정규화된 좌석 번호
@@ -515,19 +452,15 @@ public record ReservationRequest(
         return seatNo.strip().toUpperCase(Locale.ROOT);
     }
 
-
     // ========================================================
     // 8. List 검증 및 방어적 복사
     // ========================================================
-
     /**
      * 필수 목록 검증 및 불변 목록 생성
      *
-     * 목록 자체의 NULL 여부, 크기 및
-     * 내부 요소의 NULL 여부를 검증한다.
+     * 목록 자체의 NULL 여부, 크기 및 내부 요소의 NULL 여부를 검증한다.
      *
-     * 검증 후 List.copyOf()를 사용하여
-     * 외부에서 목록을 변경하지 못하도록 한다.
+     * 검증 후 List.copyOf()를 사용하여 외부에서 목록을 변경하지 못하도록 한다.
      *
      * @param values 원본 목록
      * @param minSize 최소 요소 수
@@ -546,7 +479,7 @@ public record ReservationRequest(
         if (values == null) {
 
             throw new IllegalArgumentException(
-                fieldName + " must not be null."
+                    fieldName + " must not be null."
             );
         }
 
@@ -555,7 +488,7 @@ public record ReservationRequest(
                 || values.size() > maxSize) {
 
             throw new IllegalArgumentException(
-                fieldName + " size is outside "
+                    fieldName + " size is outside "
                     + "the allowed range."
             );
         }
@@ -566,7 +499,7 @@ public record ReservationRequest(
             if (value == null) {
 
                 throw new IllegalArgumentException(
-                    fieldName + " must not contain null values."
+                        fieldName + " must not contain null values."
                 );
             }
         }

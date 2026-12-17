@@ -1,15 +1,6 @@
 package com.airorca;
 
-import com.airorca.common.JsonUtils;
-import com.airorca.common.RequestHashUtils;
-import com.airorca.common.dto.ReservationRequest;
-import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
-import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent.ProxyRequestContext;
-import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
-import org.junit.jupiter.api.Test;
-import software.amazon.awssdk.core.SdkBytes;
-import software.amazon.awssdk.services.lambda.model.InvokeResponse;
-
+import static java.nio.charset.StandardCharsets.UTF_8;
 import java.security.MessageDigest;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -17,10 +8,27 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import org.junit.jupiter.api.Test;
+
+import com.airorca.common.JsonUtils;
+import com.airorca.common.RequestHashUtils;
+import com.airorca.common.dto.ReservationRequest;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent.ProxyRequestContext;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+
+import software.amazon.awssdk.core.SdkBytes;
+import software.amazon.awssdk.services.lambda.model.InvokeResponse;
 
 class PaymentFlowTest extends BookingDatabaseFixture {
+
     private static final String BODY = """
             {"request_id":"req-1","outcome":"APPROVE",
              "passengers":[{"passenger_ref":1,"family_name":"김","given_name":"하늘"}],
@@ -34,8 +42,7 @@ class PaymentFlowTest extends BookingDatabaseFixture {
             new ReservationInvoker("test-function", input -> {
                 var request = JsonUtils.fromJson(input.payload().asUtf8String(), ReservationRequest.class);
                 sent.add(request);
-                try (var sql = fixture.createStatement();
-                        var rows = sql.executeQuery("SELECT status FROM booking_request")) {
+                try (var sql = fixture.createStatement(); var rows = sql.executeQuery("SELECT status FROM booking_request")) {
                     assertTrue(rows.next(), "커밋된 요청이 있어야 전송할 수 있습니다.");
                     assertEquals("PENDING", rows.getString(1));
                 } catch (SQLException failure) {
@@ -106,8 +113,7 @@ class PaymentFlowTest extends BookingDatabaseFixture {
         var request = sent.getFirst();
         assertEquals("owner", request.cognitoSub());
         assertTrue(RequestHashUtils.verifyHash(request, request.requestHash()));
-        try (var sql = fixture.createStatement();
-                var rows = sql.executeQuery("SELECT confirmation_token_hash FROM booking_request")) {
+        try (var sql = fixture.createStatement(); var rows = sql.executeQuery("SELECT confirmation_token_hash FROM booking_request")) {
             assertTrue(rows.next());
             assertArrayEquals(MessageDigest.getInstance("SHA-256").digest(token.getBytes(UTF_8)), rows.getBytes(1));
         }

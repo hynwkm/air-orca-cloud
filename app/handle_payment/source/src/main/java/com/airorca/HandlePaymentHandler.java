@@ -1,6 +1,18 @@
 /* 더미 결제와 예약 결과 조회, 내 예약 목록 조회를 처리하는 Lambda */
 package com.airorca;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.sql.SQLException;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
 import com.airorca.BookingRepository.Booking;
 import com.airorca.BookingRepository.HashMismatchException;
 import com.airorca.common.ApiResponse;
@@ -16,51 +28,36 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.sql.SQLException;
-import java.util.Base64;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
-
 /**
- * ============================================================
- * Air Orca - Handle Payment Handler
+ * ============================================================ Air Orca -
+ * Handle Payment Handler
  * ============================================================
  *
- * 역할
- * - POST /payments에서 승인된 예약 요청을 저장하고 예약 접수 Lambda를 호출한다.
- * - POST /payments/result로 처리 상태를 확인하고 GET /reservations로 내 예약을 조회한다.
+ * 역할 - POST /payments에서 승인된 예약 요청을 저장하고 예약 접수 Lambda를 호출한다. - POST
+ * /payments/result로 처리 상태를 확인하고 GET /reservations로 내 예약을 조회한다.
  *
- * 구현 정책
- * - 예약 접수에 성공하면 HTTP 202를 반환하고, 실제 좌석 확정은 예약 처리 Lambda에 맡긴다.
+ * 구현 정책 - 예약 접수에 성공하면 HTTP 202를 반환하고, 실제 좌석 확정은 예약 처리 Lambda에 맡긴다.
  */
 public class HandlePaymentHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
 
     // ========================================================
     // 1. 더미 결제 결과와 API 입력 형식
     // ========================================================
-
     private static final Set<String> OUTCOMES = Set.of("APPROVE", "DECLINE", "CANCEL");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     // 인증 정보, 해시, 운임은 클라이언트로부터 받지 않는다.
     public record PaymentInput(String requestId, String outcome, List<Passenger> passengers, List<Leg> legs) {
+
     }
 
     public record ResultInput(String confirmationToken) {
+
     }
 
     // ========================================================
     // 2. DB 작업과 예약 접수 호출을 담당할 객체 준비
     // ========================================================
-
     private final BookingRepository bookings;
     private final ReservationInvoker invoker;
 
@@ -76,7 +73,6 @@ public class HandlePaymentHandler implements RequestHandler<APIGatewayProxyReque
     // ========================================================
     // 3. Cognito 사용자 확인과 API 경로별 처리
     // ========================================================
-
     @Override
     public APIGatewayProxyResponseEvent handleRequest(APIGatewayProxyRequestEvent event, Context context) {
         try {
@@ -114,7 +110,6 @@ public class HandlePaymentHandler implements RequestHandler<APIGatewayProxyReque
     // ========================================================
     // 4. 더미 결제 처리와 예약 접수
     // ========================================================
-
     private APIGatewayProxyResponseEvent pay(String json, String sub) throws SQLException, HashMismatchException {
         PaymentInput input;
         try {
@@ -164,7 +159,6 @@ public class HandlePaymentHandler implements RequestHandler<APIGatewayProxyReque
     // ========================================================
     // 5. 예약 결과 조회와 상태별 응답 생성
     // ========================================================
-
     private APIGatewayProxyResponseEvent lookup(String json, String sub) throws SQLException {
         ResultInput input;
         try {
@@ -193,14 +187,19 @@ public class HandlePaymentHandler implements RequestHandler<APIGatewayProxyReque
         String id = booking.requestId();
         String status = booking.status();
         return switch (status) {
-        case "PENDING" -> ApiResponse.success(200, Map.of("request_id", id, "status", status));
-        case "CONFIRMED" -> ApiResponse.success(200, Map.of("request_id", id, "status", status, "reservation_id",
+            case "PENDING" ->
+                ApiResponse.success(200, Map.of("request_id", id, "status", status));
+            case "CONFIRMED" ->
+                ApiResponse.success(200, Map.of("request_id", id, "status", status, "reservation_id",
                 booking.reservationId(), "pnr", booking.pnr()));
-        case "SEAT_CONFLICT" -> ApiResponse.success(200, Map.of("request_id", id, "status", status, "error",
+            case "SEAT_CONFLICT" ->
+                ApiResponse.success(200, Map.of("request_id", id, "status", status, "error",
                 Map.of("code", "SEAT_CONFLICT", "message", "이미 예약되었거나 선택할 수 없는 좌석입니다.")));
-        case "FAILED" -> ApiResponse.success(200, Map.of("request_id", id, "status", status, "error",
+            case "FAILED" ->
+                ApiResponse.success(200, Map.of("request_id", id, "status", status, "error",
                 Map.of("code", "RESERVATION_FAILED", "message", "예약 처리에 실패했습니다.")));
-        default -> throw new IllegalStateException("Unknown booking status");
+            default ->
+                throw new IllegalStateException("Unknown booking status");
         };
     }
 
@@ -211,7 +210,6 @@ public class HandlePaymentHandler implements RequestHandler<APIGatewayProxyReque
     // ========================================================
     // 6. 공통 예약 요청 생성과 입력값 검증
     // ========================================================
-
     static ReservationRequest signedRequest(PaymentInput input, String sub) {
         // 해시 계산에서 제외되는 requestHash는 계산 후 채운다.
         var unsigned = new ReservationRequest(1, input.requestId(), sub, null, input.passengers(), input.legs());

@@ -10,8 +10,8 @@ public class PreSignUpHandler {
 
         if ("PreSignUp_SignUp".equals(event.get("triggerSource"))) {
 
-            Map<String, Object> response =
-                    (Map<String, Object>) event.get("response");
+            Map<String, Object> response
+                    = (Map<String, Object>) event.get("response");
 
             response.put("autoConfirmUser", true);
             response.put("autoVerifyEmail", true);

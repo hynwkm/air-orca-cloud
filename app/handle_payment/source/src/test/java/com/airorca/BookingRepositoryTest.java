@@ -1,5 +1,19 @@
 package com.airorca;
 
+import java.sql.SQLException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
 import com.airorca.BookingRepository.Booking;
 import com.airorca.BookingRepository.HashMismatchException;
 import com.airorca.common.RequestHashUtils;
@@ -7,16 +21,9 @@ import com.airorca.common.dto.ReservationRequest;
 import com.airorca.common.dto.ReservationRequest.Assignment;
 import com.airorca.common.dto.ReservationRequest.Leg;
 import com.airorca.common.dto.ReservationRequest.Passenger;
-import org.junit.jupiter.api.Test;
-
-import java.sql.SQLException;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 class BookingRepositoryTest extends BookingDatabaseFixture {
+
     private final byte[] firstToken = HexFormat.of().parseHex("ab".repeat(32));
     private final byte[] secondToken = HexFormat.of().parseHex("cd".repeat(32));
 
@@ -37,8 +44,7 @@ class BookingRepositoryTest extends BookingDatabaseFixture {
         assertEquals(pending, repository.register(request, secondToken));
         assertNull(repository.find("owner", firstToken));
         assertEquals(pending, repository.find("owner", secondToken));
-        try (var sql = fixture.createStatement();
-                var rows = sql.executeQuery("SELECT request_hash FROM booking_request")) {
+        try (var sql = fixture.createStatement(); var rows = sql.executeQuery("SELECT request_hash FROM booking_request")) {
             assertTrue(rows.next());
             assertArrayEquals(HexFormat.of().parseHex(request.requestHash()), rows.getBytes(1));
             assertFalse(rows.next());

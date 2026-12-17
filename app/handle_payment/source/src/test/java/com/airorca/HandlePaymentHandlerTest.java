@@ -1,16 +1,23 @@
 package com.airorca;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
 import com.airorca.HandlePaymentHandler.PaymentInput;
+import static com.airorca.HandlePaymentHandler.signedRequest;
+import static com.airorca.HandlePaymentHandler.valid;
 import com.airorca.common.dto.ReservationRequest.Assignment;
 import com.airorca.common.dto.ReservationRequest.Leg;
 import com.airorca.common.dto.ReservationRequest.Passenger;
-import org.junit.jupiter.api.Test;
-import java.util.List;
-
-import static com.airorca.HandlePaymentHandler.*;
-import static org.junit.jupiter.api.Assertions.*;
 
 class HandlePaymentHandlerTest {
+
     private final List<Passenger> passengers = List.of(new Passenger(1, "김", "하늘"), new Passenger(2, "이", "바다"));
     private final Assignment first = new Assignment(1, "12A");
     private final Assignment second = new Assignment(2, "12B");
