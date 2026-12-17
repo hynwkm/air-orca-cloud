@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Minimal HTTP API + status page wrapping infra/onprem/toggle-aws.sh."""
 
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import subprocess
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 BIND = os.environ.get("TOGGLE_API_BIND", "0.0.0.0")
