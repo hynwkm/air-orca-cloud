@@ -34,3 +34,10 @@ scrape_configs:
       - targets: ["mysqld-exporter:9104"]
         labels:
           db: mysql-replica
+
+  # 시연용 AWS 연결 차단/복구 즉시 상태 수집 (toggle-api.py)
+  - job_name: aws-link-status
+    scrape_interval: 1s
+    metrics_path: /demo/metrics
+    static_configs:
+      - targets: ["host.docker.internal:9999"]

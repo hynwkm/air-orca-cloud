@@ -1,0 +1,17 @@
+[Unit]
+Description=Air Orca AWS Toggle API for Grafana Demo
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=TOGGLE_API_BIND=0.0.0.0
+Environment=TOGGLE_API_PORT=9999
+Environment=TOGGLE_SCRIPT_PATH=/root/air-orca-cloud/infra/onprem/toggle-aws.sh
+ExecStart=/usr/bin/python3 /root/air-orca-cloud/infra/onprem/onprem-MT/demo/toggle-api.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
