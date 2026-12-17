@@ -51,6 +51,19 @@ resource "aws_lambda_function" "lambda" {
     }
   }
 
+  dynamic "environment" {
+    for_each = contains(
+      ["create_reservation", "handle_payment"],
+      each.key
+    ) ? [var.reservation_queue_url] : []
+
+    content {
+      variables = {
+        RESERVATION_QUEUE_URL = environment.value
+      }
+    }
+  }
+
   # VPC configuration
   vpc_config {
     subnet_ids         = var.private_subnet_ids

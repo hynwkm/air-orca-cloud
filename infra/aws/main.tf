@@ -126,6 +126,7 @@ module "lambdas" {
 
 
   reservation_queue_arn = module.sqs.reservation_queue_arn
+  reservation_queue_url = module.sqs.reservation_queue_url
 
   functions = {
     search_flights = {

@@ -74,3 +74,9 @@ variable "pre_sign_up_package" {
   description = "Path to the Cognito Pre Sign-up Lambda JAR file"
   type        = string
 }
+
+
+variable "reservation_queue_url" {
+  description = "Reservation SQS queue URL"
+  type        = string
+}

@@ -23,6 +23,7 @@ async function loadConfig() {
   }
   return config;
 }
+
 const TX = "whale.oauth.tx.v2";
 const SESSION = "whale.oauth.session.v2";
 const $ = (id) => document.getElementById(id);
@@ -38,19 +39,23 @@ const airports = {
   NRT: "도쿄(나리타)",
   KIX: "오사카(간사이)",
 };
+
 const routes = [
   { from: "GMP", to: "CJU", model: "737-8 7E", seats: 189 },
   { from: "ICN", to: "NRT", model: "737-8 7B", seats: 174 },
   { from: "ICN", to: "KIX", model: "737-8 7E", seats: 189 },
 ];
+
 function findRoute(a, b) {
   return routes.find(
     (r) => (r.from === a && r.to === b) || (r.from === b && r.to === a),
   );
 }
+
 function airportLabel(code) {
   return airports[code] + " (" + code + ")";
 }
+
 function fillOptions(id, codes, preferred) {
   const el = $(id);
   el.replaceChildren(
@@ -58,6 +63,7 @@ function fillOptions(id, codes, preferred) {
   );
   if (codes.includes(preferred)) el.value = preferred;
 }
+
 function syncRoute(fromId, toId, preferred) {
   const a = $(fromId).value;
   const allowed = routes
@@ -65,6 +71,7 @@ function syncRoute(fromId, toId, preferred) {
     .map((r) => (r.from === a ? r.to : r.from));
   fillOptions(toId, allowed, preferred);
 }
+
 function refreshRouteHint() {
   const r = findRoute($("from").value, $("to").value);
   $("route-hint").textContent = r
@@ -79,6 +86,7 @@ function refreshRouteHint() {
       "석"
     : "";
 }
+
 for (const [a, b] of [
   ["from", "to"],
   ["schedule-from", "schedule-to"],
@@ -91,7 +99,9 @@ for (const [a, b] of [
   });
   $(b).addEventListener("change", refreshRouteHint);
 }
+
 refreshRouteHint();
+
 function day(d) {
   return (
     d.getFullYear() +
@@ -101,11 +111,17 @@ function day(d) {
     String(d.getDate()).padStart(2, "0")
   );
 }
+
 const today = new Date();
+
 const tomorrow = new Date(today);
+
 tomorrow.setDate(today.getDate() + 1);
+
 const after = new Date(tomorrow);
+
 after.setDate(tomorrow.getDate() + 2);
+
 $("depart").min = day(today);
 $("depart").value = day(tomorrow);
 $("return-date").min = day(tomorrow);
@@ -116,6 +132,7 @@ $("depart").addEventListener("change", () => {
     $("return-date").value = $("depart").value;
   }
 });
+
 for (const r of document.querySelectorAll("[name=trip]")) {
   r.addEventListener("change", () => {
     const one = document.querySelector("[name=trip]:checked").value === "one";
@@ -124,6 +141,7 @@ for (const r of document.querySelectorAll("[name=trip]")) {
     $("return-date").required = !one;
   });
 }
+
 $("swap").onclick = () => {
   const a = $("from").value;
   $("from").value = $("to").value;
@@ -131,6 +149,7 @@ $("swap").onclick = () => {
   refreshRouteHint();
   hideSeats();
 };
+
 function tab(name, bookingNumber = "") {
   if (paymentBusy) return;
   for (const n of ["flight", "lookup", "schedule"]) {
@@ -145,9 +164,11 @@ function tab(name, bookingNumber = "") {
     loadReservations();
   }
 }
+
 for (const b of document.querySelectorAll("[data-tab]")) {
   b.addEventListener("click", () => tab(b.dataset.tab));
 }
+
 function result(text, error = false) {
   const el = $("result");
   el.hidden = false;
@@ -157,13 +178,17 @@ function result(text, error = false) {
 // 검색 결과, 편별 좌석, 결제 요청을 분리한다. 실제 배포에서는 서버의 응답만 신뢰한다.
 const DRAFT = "whale.search.draft.v3";
 const ATTEMPT = "whale.payment.attempt.v3";
+
 let seatState = null;
 let searchState = null;
 let paymentBusy = false;
 let searchEpoch = 0;
 let pendingAttempt = null;
+
 const money = (n) => Number(n).toLocaleString("ko-KR") + "원";
+
 const active = () => !!identity && identity.exp * 1000 > Date.now();
+
 function hideSeats() {
   searchEpoch++;
   searchState = null;
@@ -177,15 +202,18 @@ function hideSeats() {
   $("seat-message").textContent = "";
   $("payment-result").hidden = true;
 }
+
 $("flight-form").addEventListener("change", () => {
   if (!paymentBusy) hideSeats();
 });
+
 function seatCodes(r) {
   return Array.from(
     { length: r.seats },
     (_, i) => String(Math.floor(i / 6) + 1) + "ABCDEF"[i % 6],
   );
 }
+
 async function api(path, method = "GET", body, auth = false) {
   if (!CONFIG) throw Error("서비스 설정을 확인하세요.");
   const headers = { Accept: "application/json" };
@@ -208,6 +236,7 @@ async function api(path, method = "GET", body, auth = false) {
   }
   return { status: res.status, data: await res.json() };
 }
+
 async function flights(q) {
   const params = new URLSearchParams({
     origin_code: q.from,
@@ -216,10 +245,12 @@ async function flights(q) {
   });
   return (await api("/flights?" + params)).data.flights;
 }
+
 async function seats(f) {
   const path = "/flights/" + encodeURIComponent(f.id) + "/seats";
   return (await api(path, "GET", undefined, true)).data.seats;
 }
+
 function getQuery() {
   return {
     from: $("from").value,
@@ -229,6 +260,7 @@ function getQuery() {
     count: Number($("passengers").value),
   };
 }
+
 function validQuery(q) {
   return (
     !!findRoute(q.from, q.to) &&
@@ -240,6 +272,7 @@ function validQuery(q) {
     q.count <= 5
   );
 }
+
 async function search(q) {
   hideSeats();
   const epoch = searchEpoch;
@@ -271,6 +304,7 @@ async function search(q) {
     if (epoch === searchEpoch) result(e.message, true);
   }
 }
+
 function renderFlights() {
   const st = searchState;
   const el = $("flight-cards");
@@ -343,6 +377,7 @@ function renderFlights() {
   $("flight-results").hidden = false;
   updateStart();
 }
+
 function updateStart() {
   const ok = searchState.picks.every(Boolean);
   $("start-seats").disabled = !ok;
@@ -352,10 +387,12 @@ function updateStart() {
       : "좌석 선택 시 로그인합니다. 로그인 후 예약창으로 돌아옵니다."
     : "매진 또는 잔여석 부족입니다. 좌석 배치 보기로 기종별 좌석을 확인할 수 있습니다.";
 }
+
 $("flight-form").onsubmit = (e) => {
   e.preventDefault();
   if (!paymentBusy) search(getQuery());
 };
+
 $("start-seats").onclick = async () => {
   if (!searchState || paymentBusy || !searchState.picks.every(Boolean)) return;
   if (!active()) {
@@ -371,6 +408,7 @@ $("start-seats").onclick = async () => {
   }
   await beginSeats();
 };
+
 async function resumeDraft() {
   if (!active()) return;
   const raw = sessionStorage.getItem(DRAFT);
@@ -410,6 +448,7 @@ async function resumeDraft() {
     result("이전 검색을 복원하지 못했습니다. 다시 검색하세요.", true);
   }
 }
+
 async function beginSeats() {
   const st = searchState;
   if (!st || !active() || !st.picks.every(Boolean)) return;
@@ -481,8 +520,10 @@ function showLayout(f) {
   }
   $("layout-dialog").showModal();
 }
+
 $("close-layout").onclick = $("close-layout-bottom").onclick = () =>
   $("layout-dialog").close();
+
 function renderSeats() {
   const st = seatState;
   if (!st) return;
@@ -570,6 +611,7 @@ function renderSeats() {
   }
   updateSeatSummary();
 }
+
 function buildPassengerFields(st) {
   const fields = $("passenger-fields");
   fields.replaceChildren();
@@ -600,6 +642,7 @@ function buildPassengerFields(st) {
     };
   });
 }
+
 function readyToPay(st) {
   return (
     st &&
@@ -614,6 +657,7 @@ function readyToPay(st) {
     )
   );
 }
+
 function updateSeatSummary() {
   const st = seatState;
   if (!st) return;
@@ -657,18 +701,23 @@ function updateSeatSummary() {
           ? "모든 승객의 성과 이름을 입력하세요."
           : "";
 }
+
 function switchLeg(i) {
   if (seatState && seatState.flights[i] && !paymentBusy) {
     seatState.leg = i;
     renderSeats();
   }
 }
+
 $("out-leg").onclick = () => switchLeg(0);
+
 $("in-leg").onclick = () => switchLeg(1);
+
 $("next-leg").onclick = () => {
   switchLeg(1 - seatState.leg);
   $("seat-leg").scrollIntoView({ block: "start", behavior: "smooth" });
 };
+
 function itinerary(st) {
   return st.flights.map((f, i) => ({
     flightId: f.id,
@@ -680,6 +729,7 @@ function itinerary(st) {
     fare: f.fare,
   }));
 }
+
 function describe(legs) {
   return legs
     .map((l) => {
@@ -754,7 +804,9 @@ function renderPaymentSummary(legs, passengers) {
   total.append(label, amount);
   el.append(total);
 }
+
 let review = null;
+
 $("confirm-seats").onclick = () => {
   if (!active() || !readyToPay(seatState)) return;
   const legs = itinerary(seatState);
@@ -773,17 +825,21 @@ $("confirm-seats").onclick = () => {
   updatePaymentButton();
   $("payment-dialog").showModal();
 };
+
 function updatePaymentButton() {
   for (const b of document.querySelectorAll("[data-pay]")) {
     b.disabled = !$("payment-checked").checked || !active();
   }
 }
+
 $("payment-checked").onchange = updatePaymentButton;
+
 $("payment-dialog").onclose = () => {
   if ($("payment-dialog").open) return;
   review = null;
   $("payment-summary").replaceChildren();
 };
+
 function showReceipt(number, legs) {
   const el = $("payment-result");
   el.replaceChildren();
@@ -821,6 +877,7 @@ function showReceipt(number, legs) {
   el.append(h, n, p, total, actions);
   el.scrollIntoView({ behavior: "smooth", block: "center" });
 }
+
 function payStatus(message, error = false) {
   const e = $("payment-result");
   e.hidden = false;
@@ -828,7 +885,9 @@ function payStatus(message, error = false) {
   e.textContent = message;
   e.classList.toggle("error", error);
 }
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function realSubmit(req) {
   const body = {
     request_id: req.requestId,
@@ -865,6 +924,7 @@ async function realSubmit(req) {
 
   return { ...r, reservationNumber: r.pnr };
 }
+
 async function submitPayment(outcome) {
   if (outcome !== "APPROVE") return;
   if (
@@ -1034,6 +1094,7 @@ async function submitPayment(outcome) {
     if (seatState) updateSeatSummary();
   }
 }
+
 for (const b of document.querySelectorAll("[data-pay]")) {
   b.onclick = () => submitPayment(b.dataset.pay);
 }
@@ -1044,6 +1105,7 @@ function reservationNotice(message, error = false) {
   el.textContent = message;
   el.classList.toggle("error", error);
 }
+
 async function loadReservations() {
   if (!active()) return;
   const owner = identity.sub;
@@ -1120,6 +1182,7 @@ async function loadReservations() {
     if (active() && identity.sub === owner) el.textContent = e.message;
   }
 }
+
 $("lookup-form").onsubmit = async (e) => {
   e.preventDefault();
   if (!active()) {
@@ -1148,6 +1211,7 @@ $("schedule-form").onsubmit = (e) => {
       "실시간 운항편은 항공권 예매에서 조회하세요.",
   );
 };
+
 for (const b of document.querySelectorAll("[data-dest]")) {
   b.onclick = () => {
     tab("flight");
@@ -1159,6 +1223,7 @@ for (const b of document.querySelectorAll("[data-dest]")) {
     $("booking").scrollIntoView({ behavior: "smooth" });
   };
 }
+
 for (const b of document.querySelectorAll("[data-action]")) {
   b.onclick = () => {
     const a = b.dataset.action;
@@ -1177,10 +1242,12 @@ for (const b of document.querySelectorAll("[data-action]")) {
     }
   };
 }
+
 function authStatus(message, error = false) {
   $("auth-status").textContent = message;
   $("auth-status").style.color = error ? "#a12e2e" : "";
 }
+
 function renderAuth() {
   const active = !!identity && identity.exp * 1000 > Date.now();
   $("auth-main").textContent = active ? "로그아웃" : "로그인";
@@ -1209,6 +1276,7 @@ function setIdentity(claims) {
     );
   }
 }
+
 function clearSession() {
   sessionStorage.removeItem(SESSION);
   sessionStorage.removeItem(TX);
@@ -1249,9 +1317,11 @@ function domain() {
   }
   return u.origin;
 }
+
 function decodePart(v) {
   return JSON.parse(new TextDecoder().decode(unb64(v)));
 }
+
 async function verifyID(token, nonce) {
   const parts = token.split(".");
   if (parts.length !== 3) throw Error("ID 토큰 형식 오류");
@@ -1305,6 +1375,7 @@ async function verifyID(token, nonce) {
   if (!valid) throw Error("ID 토큰 서명 검증 실패");
   return c;
 }
+
 async function authorize(signup) {
   if (!CONFIG.domain || !CONFIG.clientId || !CONFIG.issuer) {
     throw Error("로그인 설정을 불러오지 못했습니다.");
@@ -1337,6 +1408,7 @@ async function authorize(signup) {
   });
   location.assign(base + (signup ? "/signup?" : "/oauth2/authorize?") + params);
 }
+
 async function logout() {
   const base = domain();
   clearSession();
@@ -1349,6 +1421,7 @@ async function logout() {
       }),
   );
 }
+
 async function action(fn) {
   if (pending) return;
   pending = true;
@@ -1365,11 +1438,14 @@ async function action(fn) {
     $("signup").disabled = false;
   }
 }
+
 $("auth-main").onclick = () =>
   action(() =>
     identity && identity.exp * 1000 > Date.now() ? logout() : authorize(false),
   );
+
 $("signup").onclick = () => action(() => authorize(true));
+
 async function initialize() {
   renderAuth();
   const q = new URLSearchParams(location.search);
