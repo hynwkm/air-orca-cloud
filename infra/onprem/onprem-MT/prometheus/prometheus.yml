@@ -4,8 +4,8 @@
 # ==============================================================================
 ---
 global:
-  scrape_interval: 15s
-  evaluation_interval: 15s
+  scrape_interval: 5s
+  evaluation_interval: 2s
 
 # 설계 가이드 13쪽(VM 자원·DB 디스크·MySQL 복제 중단/지연·수집기 무응답) 알람 규칙 로드
 rule_files:
@@ -19,7 +19,7 @@ scrape_configs:
 
   # Rocky Linux 호스트 CPU·메모리·디스크·RAID I/O 수집
   - job_name: onprem-vm
-    scrape_interval: 15s
+    scrape_interval: 5s
     static_configs:
       - targets: ["node-exporter:9100"]
         labels:
@@ -27,7 +27,7 @@ scrape_configs:
 
   # 김지영 담당 사내 읽기 전용 MySQL(mysql-replica:3306) 복제 상태·지연 수집
   - job_name: onprem-mysql
-    scrape_interval: 15s
+    scrape_interval: 2s
     params:
       'collect[]': [global_status, global_variables, slave_status]
     static_configs:

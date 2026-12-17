@@ -119,21 +119,21 @@ groups:
 
       - alert: OnPremMysqlReplicationStoppedWarning
         expr: onprem:mysql_replica_io_running != 1 or onprem:mysql_replica_sql_running != 1
-        for: 30s
+        for: 5s
         labels:
           severity: warning
         annotations:
           summary: "사내 MySQL 복제 스레드 비정상 (주의)"
-          description: "I/O 또는 SQL 스레드가 30초 이상 정상 실행 상태를 벗어났습니다."
+          description: "I/O 또는 SQL 스레드가 5초 이상 정상 실행 상태를 벗어났습니다."
 
       - alert: OnPremMysqlReplicationStoppedCritical
         expr: onprem:mysql_replica_io_running != 1 or onprem:mysql_replica_sql_running != 1
-        for: 1m
+        for: 15s
         labels:
           severity: critical
         annotations:
           summary: "사내 MySQL 복제 스레드 비정상 (심각)"
-          description: "I/O 또는 SQL 스레드가 1분 이상 정상 실행 상태를 벗어났습니다."
+          description: "I/O 또는 SQL 스레드가 15초 이상 정상 실행 상태를 벗어났습니다."
 
       - alert: OnPremMysqlReplicationLagWarning
         expr: onprem:mysql_replication_lag_seconds > 30
