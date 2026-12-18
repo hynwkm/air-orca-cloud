@@ -214,7 +214,7 @@ function seatCodes(r) {
   );
 }
 
-async function api(path, method = "GET", body, auth = false) {
+async function api(path, method = "GET", body, auth = false, signal) {
   if (!CONFIG) throw Error("서비스 설정을 확인하세요.");
   const headers = { Accept: "application/json" };
   if (auth) {
@@ -227,12 +227,18 @@ async function api(path, method = "GET", body, auth = false) {
   const res = await fetch("/api" + path, {
     method,
     headers,
+    signal,
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
     credentials: "omit",
   });
   if (!res.ok) {
-    throw Error("API 요청 실패 (" + res.status + "). 다시 확인해 주세요.");
+    const body = await res.json().catch(() => null);
+    const error = Error("API 요청 실패 (" + res.status + "). 다시 확인해 주세요.");
+    error.status = res.status;
+    error.code = body?.error?.code;
+    error.detail = body?.error?.message;
+    throw error;
   }
   return { status: res.status, data: await res.json() };
 }
@@ -583,7 +589,9 @@ function renderSeats() {
           ? "판매 차단"
           : x.status === "BOOKED"
             ? "확정 좌석"
-            : "선택 가능";
+            : x.status === "HELD"
+              ? "결제 대기 중인 좌석"
+              : "선택 가능";
       b.setAttribute("aria-pressed", String(selected.includes(x.code)));
       b.onclick = () => {
         if (paymentBusy || pendingAttempt || st.completed) return;
@@ -808,6 +816,13 @@ function renderPaymentSummary(legs, passengers) {
 
 let review = null;
 
+function clearBookingAttempt(owner) {
+  pendingAttempt = null;
+  reservationAttempt = null;
+  sessionStorage.removeItem(ATTEMPT + "." + owner);
+  sessionStorage.removeItem(RESERVATION + "." + owner);
+}
+
 $("confirm-seats").onclick = async () => {
   if (!active() || !readyToPay(seatState)) return;
 
@@ -819,8 +834,9 @@ $("confirm-seats").onclick = async () => {
     givenName: given.value.trim(),
   }));
 
-  const attemptKey = ATTEMPT + "." + identity.sub;
-  const saved = JSON.parse(sessionStorage.getItem(attemptKey) || "null");
+  const owner = identity.sub;
+  const attemptKey = ATTEMPT + "." + owner;
+  let saved = JSON.parse(sessionStorage.getItem(attemptKey) || "null");
 
   const payload = {
     outcome: "APPROVE",
@@ -843,23 +859,26 @@ $("confirm-seats").onclick = async () => {
     ),
   );
 
-  if (saved && saved.signature !== signature) {
-    payStatus("이전 예약 요청의 결과를 먼저 확인하세요.", true);
-    return;
-  }
-
-  pendingAttempt = saved || {
-    signature,
-    requestId: random(),
-  };
-
-  sessionStorage.setItem(attemptKey, JSON.stringify(pendingAttempt));
-
+  if (paymentBusy || st !== seatState || identity?.sub !== owner) return;
   paymentBusy = true;
   updateSeatSummary();
   payStatus("예약 요청을 처리하고 있습니다.");
 
   try {
+    if (saved && saved.signature !== signature) {
+      const previous = reservationAttempt?.requestId === saved.requestId
+        ? await reservationResult(reservationAttempt.confirmationToken)
+        : null;
+      if (identity?.sub !== owner || st !== seatState) return;
+      if (!["EXPIRED", "FAILED", "SEAT_CONFLICT"].includes(previous?.status)) {
+        throw Error("이전 예약 요청의 결과를 먼저 확인하세요.");
+      }
+      clearBookingAttempt(owner);
+      saved = null;
+    }
+
+    pendingAttempt = saved || { signature, requestId: random() };
+    sessionStorage.setItem(attemptKey, JSON.stringify(pendingAttempt));
     const savedReservation =
       reservationAttempt?.requestId === pendingAttempt.requestId
         ? reservationAttempt
@@ -878,7 +897,11 @@ $("confirm-seats").onclick = async () => {
     }
 
     const holdResult = await waitForHold(reservationAttempt.confirmationToken);
+    if (identity?.sub !== owner || st !== seatState) return;
 
+    if (["EXPIRED", "FAILED", "SEAT_CONFLICT"].includes(holdResult.status)) {
+      clearBookingAttempt(owner);
+    }
     if (holdResult.status !== "PAYMENT_PENDING") {
       throw Error("좌석 확보 실패 또는 예약 만료: " + holdResult.status);
     }
@@ -1014,32 +1037,49 @@ async function realSubmit(req) {
   return res.data;
 }
 
-async function reservationResult(token) {
+async function reservationResult(token, signal) {
   return (
-    await api("/payments/result", "POST", { confirmation_token: token }, true)
+    await api("/payments/result", "POST", { confirmation_token: token }, true, signal)
   ).data;
 }
 
 // 좌석 확보 단계에서는 PAYMENT_PENDING이 확인되면 polling을 종료한다.
 async function waitForHold(token) {
-  const deadline = Date.now() + 60000;
+  const timeout = 60000;
+  const deadline = performance.now() + timeout;
+  const signal = AbortSignal.timeout(timeout);
+  let seenBooking = false;
 
-  while (Date.now() < deadline) {
-    const result = await reservationResult(token);
-
-    if (
-      [
-        "PAYMENT_PENDING",
-        "CONFIRMED",
-        "SEAT_CONFLICT",
-        "FAILED",
-        "EXPIRED",
-      ].includes(result.status)
-    ) {
-      return result;
+  while (performance.now() < deadline && !signal.aborted) {
+    try {
+      const result = await reservationResult(token, signal);
+      seenBooking = true;
+      if (
+        [
+          "PAYMENT_PENDING",
+          "CONFIRMED",
+          "SEAT_CONFLICT",
+          "FAILED",
+          "EXPIRED",
+        ].includes(result.status)
+      ) {
+        return result;
+      }
+    } catch (error) {
+      if (signal.aborted) break;
+      // 첫 커밋 전에는 요청이 보이지 않을 수 있다. 경로 오류도 NOT_FOUND를 사용한다.
+      if (
+        seenBooking ||
+        error.status !== 404 ||
+        error.code !== "NOT_FOUND" ||
+        error.detail === "요청한 경로를 찾을 수 없습니다."
+      ) {
+        throw error;
+      }
     }
 
-    await sleep(1500);
+    const remaining = deadline - performance.now();
+    if (remaining > 0) await sleep(Math.min(1500, remaining));
   }
 
   throw Error("좌석 확보 결과 확인 시간이 초과되었습니다.");
@@ -1166,13 +1206,13 @@ async function submitPayment(outcome) {
       true,
     );
 
-    if (response.status !== 202) {
+    if (response.status !== 202 && response.status !== 200) {
       throw Error("결제 승인 요청을 접수하지 못했습니다.");
     }
 
-    const r = await waitForFinalReservation(
-      reservationAttempt.confirmationToken,
-    );
+    const r = response.status === 200
+      ? response.data
+      : await waitForFinalReservation(reservationAttempt.confirmationToken);
 
     if (!active() || identity.sub !== owner) return;
 
@@ -1180,8 +1220,10 @@ async function submitPayment(outcome) {
       throw Error("예약번호가 누락되었습니다.");
     }
 
-    pendingAttempt = null;
-    sessionStorage.removeItem(attemptKey);
+    if (!["CONFIRMED", "FAILED", "SEAT_CONFLICT", "EXPIRED"].includes(r.status)) {
+      throw Error("확정 결과를 확인하지 못했습니다.");
+    }
+    clearBookingAttempt(owner);
 
     if (r.status === "CONFIRMED") {
       payStatus("예약 확정 · 예약번호 " + r.pnr + "\n" + describe(legs));

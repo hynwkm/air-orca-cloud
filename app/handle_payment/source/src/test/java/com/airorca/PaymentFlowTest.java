@@ -172,6 +172,19 @@ class PaymentFlowTest extends BookingDatabaseFixture {
     }
 
     @Test
+    void expiredHoldIsVisibleBeforeCleanupAndCannotPublishPayment() throws Exception {
+        insertBooking("PAYMENT_PENDING");
+        try (var sql = fixture.createStatement()) {
+            sql.execute("UPDATE seat_hold SET expires_at = CURRENT_TIMESTAMP");
+        }
+        var lookup = handler.handleRequest(event("owner", "POST /api/payments/result",
+                JsonUtils.toJson(Map.of("confirmation_token", TOKEN))), null);
+        assertEquals("EXPIRED", responseBody(lookup).get("status"));
+        assertEquals("EXPIRED", responseBody(pay("owner", "APPROVE")).get("status"));
+        org.junit.jupiter.api.Assertions.assertNull(sent.get());
+    }
+
+    @Test
     void approvalPublishesPaymentSucceededEvent() throws Exception {
         insertBooking("PAYMENT_PENDING");
 

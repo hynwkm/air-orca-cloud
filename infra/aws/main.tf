@@ -117,6 +117,12 @@ module "lambdas" {
       secret_arn = module.db.app_secret_arns.write
     }
 
+    expire_seat_holds = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.write
+    }
+
     handle_payment = {
       host       = module.db.proxy_writer_endpoint
       database   = module.db.database_name
@@ -157,6 +163,13 @@ module "lambdas" {
       deployment_package = "${local.build_dir}/process-reservation.jar"
       timeout            = 60
       memory_size        = 1024
+    }
+
+    expire_seat_holds = {
+      handler            = "com.airorca.ExpireSeatHoldsHandler::handleRequest"
+      deployment_package = "${local.build_dir}/process-reservation.jar"
+      timeout            = 45
+      memory_size        = 512
     }
 
     handle_payment = {

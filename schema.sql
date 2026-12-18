@@ -257,7 +257,7 @@ CREATE TABLE IF NOT EXISTS replication_heartbeat (
 -- 7. booking_request
 -- SQS 비동기 예약 요청 및 처리 결과 관리
 -- ============================================================
-CREATE TABLE booking_request (
+CREATE TABLE IF NOT EXISTS booking_request (
     request_id VARCHAR(64) NOT NULL,
     cognito_sub VARCHAR(128) NOT NULL,
     request_hash BINARY(32) NOT NULL,

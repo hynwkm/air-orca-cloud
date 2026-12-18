@@ -15,7 +15,8 @@ resource "aws_api_gateway_model" "payment" {
 
     required = [
       "request_id",
-      "confirmation_token"
+      "confirmation_token",
+      "outcome"
     ]
 
     properties = {
@@ -27,6 +28,11 @@ resource "aws_api_gateway_model" "payment" {
       confirmation_token = {
         type      = "string"
         minLength = 1
+      }
+
+      outcome = {
+        type = "string"
+        enum = ["APPROVE", "DECLINE", "CANCEL"]
       }
     }
 

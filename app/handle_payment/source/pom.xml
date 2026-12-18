@@ -86,10 +86,10 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- 예약 접수 Lambda를 동기 호출하는 SDK -->
+        <!-- 결제 결과를 SQS로 전송 (Common Layer 제공) -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
-            <artifactId>lambda</artifactId>
+            <artifactId>sqs</artifactId>
             <scope>provided</scope>
         </dependency>
 
@@ -115,10 +115,6 @@
             <artifactId>common-layer</artifactId>
             <version>1.0.0</version>
             <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>software.amazon.awssdk</groupId>
-            <artifactId>sqs</artifactId>
         </dependency>
 
     </dependencies>

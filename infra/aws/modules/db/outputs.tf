@@ -1,5 +1,7 @@
 output "app_secret_arns" {
   description = "애플리케이션 DB 계정별 Secrets Manager ARN"
+  # Consumers may query seat_hold as soon as their new code goes live.
+  depends_on = [aws_lambda_invocation.db_init, aws_db_proxy_target.aurora]
 
   value = {
     read  = aws_secretsmanager_secret.app["orca_read"].arn

@@ -4,10 +4,28 @@ locals {
     get_seat_availability = aws_iam_role.get_seat_availability.arn
     create_reservation    = aws_iam_role.create_reservation.arn
     process_reservation   = aws_iam_role.process_reservation.arn
+    expire_seat_holds     = aws_iam_role.expire_seat_holds.arn
     handle_payment        = aws_iam_role.handle_payment.arn
   }
 }
 
+
+# Keep this key stable across deployments and FIFO retries. Only its ARN and
+# version are passed to the producer. The key itself stays out of Terraform state.
+resource "aws_secretsmanager_secret" "reservation_token" {
+  name_prefix = "${var.project_name}/reservation-token-"
+}
+
+ephemeral "random_password" "reservation_token" {
+  length  = 48
+  special = false
+}
+
+resource "aws_secretsmanager_secret_version" "reservation_token" {
+  secret_id                = aws_secretsmanager_secret.reservation_token.id
+  secret_string_wo         = ephemeral.random_password.reservation_token.result
+  secret_string_wo_version = 1
+}
 
 #trivy:ignore:AWS-0066
 resource "aws_lambda_function" "lambda" {
@@ -52,6 +70,11 @@ resource "aws_lambda_function" "lambda" {
         each.key
         ) ? {
         RESERVATION_QUEUE_URL = var.reservation_queue_url
+      } : {},
+
+      each.key == "create_reservation" ? {
+        TOKEN_KEY_ARN     = aws_secretsmanager_secret.reservation_token.arn
+        TOKEN_KEY_VERSION = aws_secretsmanager_secret_version.reservation_token.version_id
       } : {}
     )]
 
@@ -78,7 +101,10 @@ resource "aws_lambda_function" "lambda" {
     aws_iam_role_policy_attachment.search_flights,
     aws_iam_role_policy_attachment.get_seat_availability,
     aws_iam_role_policy_attachment.create_reservation,
+    aws_iam_role_policy.create_reservation,
     aws_iam_role_policy_attachment.process_reservation,
+    aws_iam_role_policy_attachment.expire_seat_holds,
+    aws_iam_role_policy.expire_seat_holds,
     aws_iam_role_policy_attachment.handle_payment_logs,
   ]
 }

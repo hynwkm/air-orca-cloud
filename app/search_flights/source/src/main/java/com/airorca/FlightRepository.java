@@ -69,14 +69,14 @@ public final class FlightRepository {
      * flight           : 항공편 기본 정보
      * flight_seat      : 좌석 판매 상태 및 현재 운임
      * reservation_item : 확정 예약의 좌석 배정 정보
+     * seat_hold        : 유효한 점유는 판매 가능 좌석과 최저 운임에서 제외
      *
      * LEFT JOIN을 사용하여 좌석 미등록 또는 매진 항공편도 반환한다.
      *
      * DB의 UNIQUE(flight_id, seat_no) 제약으로
      * 좌석별 중복 집계를 방지한다.
      *
-     * BLOCKED를 BOOKED보다 우선하여
-     * 세 가지 좌석 상태가 중복되지 않게 한다.
+     * 전체 좌석 수에는 임시 점유 좌석도 포함한다.
      */
     private static final String FLIGHT_QUERY = """
         SELECT
@@ -104,12 +104,14 @@ public final class FlightRepository {
             COUNT(CASE
                 WHEN fs.sale_status = 'OPEN'
                  AND ri.item_id IS NULL
+                 AND h.flight_id IS NULL
                 THEN 1
             END) AS available,
 
             MIN(CASE
                 WHEN fs.sale_status = 'OPEN'
                  AND ri.item_id IS NULL
+                 AND h.flight_id IS NULL
                 THEN fs.fare_krw
             END) AS fare
 
@@ -122,6 +124,11 @@ public final class FlightRepository {
             ON ri.flight_id = fs.flight_id
            AND ri.seat_no = fs.seat_no
            AND ri.leg_status = 'CONFIRMED'
+
+        LEFT JOIN seat_hold h
+            ON h.flight_id = fs.flight_id
+           AND h.seat_no = fs.seat_no
+           AND h.expires_at > CURRENT_TIMESTAMP
 
         WHERE f.origin_code = ?
           AND f.destination_code = ?

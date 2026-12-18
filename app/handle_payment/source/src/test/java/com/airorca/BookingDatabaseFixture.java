@@ -35,6 +35,13 @@ abstract class BookingDatabaseFixture {
         )
         """);
             sql.execute("""
+                    CREATE TABLE seat_hold (
+                        cognito_sub TEXT, request_id TEXT, expires_at TEXT)
+                    """);
+            sql.execute("""
+                    INSERT INTO seat_hold VALUES ('owner', 'req-1', datetime('now', '+5 minutes'))
+                    """);
+            sql.execute("""
                     CREATE TABLE reservation (
                         reservation_id INTEGER PRIMARY KEY, cognito_sub TEXT, pnr TEXT, status TEXT, created_at TEXT)
                     """);

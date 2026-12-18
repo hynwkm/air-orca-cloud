@@ -217,8 +217,8 @@ class SearchFlightsHandlerTest {
                             "arrival": "11:10",
                             "model": "737-8 7E",
                             "capacity": 5,
-                            "available": 2,
-                            "fare": 59000,
+                            "available": 1,
+                            "fare": 69000,
                             "blocked": 1,
                             "confirmed": 2
                         },
@@ -499,6 +499,12 @@ class SearchFlightsHandlerTest {
                 (5,1006,'1A','CONFIRMED')
                 """);
 
+            sql.execute("CREATE TABLE seat_hold (flight_id INTEGER, seat_no TEXT, expires_at TEXT)");
+            sql.execute("""
+                INSERT INTO seat_hold VALUES
+                    (1001, '1A', datetime('now', '+5 minutes')),
+                    (1001, '1B', CURRENT_TIMESTAMP)
+                """);
             return db;
 
         } catch (SQLException | RuntimeException failure) {

@@ -1,15 +1,17 @@
 package com.airorca;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import com.airorca.common.ApiResponse;
 import com.airorca.common.AuthUtils;
@@ -26,6 +28,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 
 import software.amazon.awssdk.retries.StandardRetryStrategy;
+import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
@@ -47,12 +50,13 @@ public class CreateReservationHandler implements
     // 1. SQS 전송 설정
     // ========================================================
     private final String queueUrl;
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private final SecretKeySpec tokenKey;
     private final Function<SendMessageRequest, SendMessageResponse> sendMessage;
 
     public CreateReservationHandler() {
         this(
                 System.getenv("RESERVATION_QUEUE_URL"),
+                loadTokenKey(),
                 request -> SqsHolder.CLIENT.sendMessage(request)
         );
     }
@@ -60,10 +64,31 @@ public class CreateReservationHandler implements
     // 테스트에서는 실제 SQS에 접근하지 않고 전송 요청을 확인한다.
     CreateReservationHandler(
             String queueUrl,
+            byte[] tokenKey,
             Function<SendMessageRequest, SendMessageResponse> sendMessage) {
 
         this.queueUrl = queueUrl;
+        this.tokenKey = new SecretKeySpec(tokenKey, "HmacSHA256");
         this.sendMessage = sendMessage;
+    }
+
+    // 실행 환경마다 한 번만 읽는다. 키를 읽을 수 없으면 임의의 토큰으로 대체하지 않는다.
+    private static byte[] loadTokenKey() {
+        String arn = System.getenv("TOKEN_KEY_ARN");
+        String version = System.getenv("TOKEN_KEY_VERSION");
+        if (arn == null || arn.isBlank() || version == null || version.isBlank()) {
+            throw new IllegalStateException("Reservation token key is not configured.");
+        }
+        try (var secrets = SecretsManagerClient.builder()
+                .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(5)))
+                .build()) {
+            String key = secrets.getSecretValue(request -> request.secretId(arn)
+                    .versionId(version)).secretString();
+            if (key == null || key.length() < 32) {
+                throw new IllegalStateException("Invalid reservation token key.");
+            }
+            return key.getBytes(UTF_8);
+        }
     }
 
     // Lambda 실행 환경에서 SQS 클라이언트를 재사용한다.
@@ -216,10 +241,8 @@ public class CreateReservationHandler implements
                 reservation.passengers(),
                 reservation.legs()
         );
-// 사용자에게 전달할 확인 토큰 생성
-        String confirmationToken = generateConfirmationToken();
-
-// DB에 저장할 확인 토큰의 SHA-256 해시 생성
+        // 동일 예약을 재접수해도 SQS와 DB에는 항상 같은 토큰 해시를 전송한다.
+        String confirmationToken = generateConfirmationToken(reservation);
         String confirmationTokenHash = sha256Hex(confirmationToken);
         // ====================================================
         // 5. SQS 이벤트 생성
@@ -298,14 +321,18 @@ public class CreateReservationHandler implements
         }
     }
 
-    private static String generateConfirmationToken() {
-
-        byte[] tokenBytes = new byte[32];
-        SECURE_RANDOM.nextBytes(tokenBytes);
-
-        return Base64.getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(tokenBytes);
+    private String generateConfirmationToken(ReservationRequest request) {
+        // ReservationRequest는 식별자에 NUL을 허용하지 않는다.
+        String input = "reservation-v1\0" + request.cognitoSub() + '\0'
+                + request.requestId() + '\0' + request.requestHash();
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(tokenKey);
+            return Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(mac.doFinal(input.getBytes(UTF_8)));
+        } catch (GeneralSecurityException failure) {
+            throw new IllegalStateException("Cannot generate reservation token.", failure);
+        }
     }
 
     // ========================================================

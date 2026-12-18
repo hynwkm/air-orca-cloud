@@ -105,12 +105,14 @@ resource "aws_iam_role_policy" "create_reservation" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = [
-          "sqs:SendMessage",
-
-        ]
+        Effect   = "Allow"
+        Action   = ["sqs:SendMessage"]
         Resource = var.reservation_queue_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = aws_secretsmanager_secret.reservation_token.arn
       }
     ]
   })

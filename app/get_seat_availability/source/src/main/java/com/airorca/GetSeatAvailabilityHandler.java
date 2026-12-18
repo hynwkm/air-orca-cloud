@@ -36,7 +36,7 @@ public class GetSeatAvailabilityHandler
     private static final Pattern DECIMAL_ID = Pattern.compile("[0-9]+");
 
     // 판매 차단을 우선하고, 같은 항공편에서 확정된 좌석만 예약 상태로 표시한다.
-    // BLOCKED는 판매 차단, BOOKED는 예약 확정, AVAILABLE은 예약 가능한 좌석이다.
+    // DB 연결은 UTC를 사용한다. 정리 작업 전에도 만료된 점유는 제외한다.
     // 좌석 번호의 숫자 부분부터 정렬해 2A가 10A보다 먼저 나오도록 한다.
     private static final String SEAT_QUERY = """
             SELECT fs.seat_no, fs.cabin_class, fs.fare_krw,
@@ -49,6 +49,11 @@ public class GetSeatAvailabilityHandler
                              AND ri.seat_no = fs.seat_no
                              AND ri.leg_status = 'CONFIRMED'
                        ) THEN 'BOOKED'
+                       WHEN EXISTS (
+                           SELECT 1 FROM seat_hold h
+                           WHERE h.flight_id = fs.flight_id AND h.seat_no = fs.seat_no
+                             AND h.expires_at > CURRENT_TIMESTAMP
+                       ) THEN 'HELD'
                        ELSE 'AVAILABLE'
                    END AS seat_status
             FROM flight_seat fs

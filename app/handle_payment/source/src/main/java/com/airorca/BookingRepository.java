@@ -30,26 +30,26 @@ class BookingRepository {
         Connection open() throws SQLException;
     }
 
-    private static final String PAYMENT_LOOKUP = """
+    // All seats share one deadline. Until the scheduled cleanup commits, report
+    // expiry immediately on both routes, including when seats were reclaimed.
+    private static final String BOOKING_QUERY = """
         SELECT b.cognito_sub, b.request_id, b.request_hash,
-               b.request_data, b.confirmation_token_hash,
-               b.status, b.reservation_id,
-               r.cognito_sub AS reservation_owner, r.pnr
-        FROM booking_request b
-        LEFT JOIN reservation r ON r.reservation_id = b.reservation_id
-                               AND r.cognito_sub = b.cognito_sub
-        WHERE b.cognito_sub = ? AND b.request_id = ?
-        """;
-
-    private static final String LOOKUP = """
-        SELECT b.cognito_sub, b.request_id, b.request_hash,
-               b.confirmation_token_hash, b.status, b.reservation_id,
+               %s b.confirmation_token_hash, b.reservation_id,
+               CASE WHEN b.status = 'PAYMENT_PENDING' AND NOT EXISTS (
+                   SELECT 1 FROM seat_hold h
+                   WHERE h.cognito_sub = b.cognito_sub AND h.request_id = b.request_id
+                     AND h.expires_at > CURRENT_TIMESTAMP
+               ) THEN 'EXPIRED' ELSE b.status END AS status,
                r.cognito_sub AS reservation_owner, r.pnr
         FROM booking_request b
         LEFT JOIN reservation r ON r.reservation_id = b.reservation_id
                                AND r.cognito_sub = b.cognito_sub
         WHERE b.cognito_sub = ?
         """;
+
+    private static final String LOOKUP = BOOKING_QUERY.formatted("");
+    private static final String PAYMENT_LOOKUP = BOOKING_QUERY.formatted("b.request_data,")
+            + " AND b.request_id = ?";
 
     private static final String RESERVATIONS = """
         SELECT r.reservation_id, r.cognito_sub, r.pnr, r.status,

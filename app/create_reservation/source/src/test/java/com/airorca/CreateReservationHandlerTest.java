@@ -29,6 +29,8 @@ import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
 
 class CreateReservationHandlerTest {
 
+    private static final byte[] TEST_KEY = new byte[48];
+
     private static final String QUEUE
             = "https://example.com/reservations.fifo";
 
@@ -62,7 +64,7 @@ class CreateReservationHandlerTest {
     private final List<SendMessageRequest> sent = new ArrayList<>();
 
     private final CreateReservationHandler handler
-            = new CreateReservationHandler(QUEUE, message -> {
+            = new CreateReservationHandler(QUEUE, TEST_KEY, message -> {
                 sent.add(message);
                 return SendMessageResponse.builder()
                         .messageId("sqs-123")
@@ -179,6 +181,25 @@ class CreateReservationHandlerTest {
         assertEquals(1, event.reservation().legs().size());
 
         assertEquals(1, event.reservation().passengers().getFirst().passengerRef());
+    }
+
+    private static String token(APIGatewayProxyResponseEvent response) {
+        assertEquals(202, response.getStatusCode());
+        return (String) JsonUtils.fromJson(response.getBody(), Map.class).get("confirmation_token");
+    }
+
+    @Test
+    void retryAfterLostResponseUsesSameTokenEvenOnAnotherInstance() {
+        var retry = new CreateReservationHandler(QUEUE, TEST_KEY, message -> {
+            sent.add(message);
+            return SendMessageResponse.builder().messageId("retry").build();
+        });
+        String original = token(invoke(handler, REQUEST_JSON));
+        assertEquals(original, token(invoke(retry, REQUEST_JSON)));
+        assertEquals(sent.getFirst().messageBody(), sent.getLast().messageBody());
+        assertNotEquals(original, token(invoke(retry, REQUEST_JSON.replace("12A", "13A"))));
+        assertNotEquals(original, token(invoke(retry, REQUEST_JSON.replace("req-1", "req-2"))));
+        assertNotEquals(original, token(retry.handleRequest(request(REQUEST_JSON, "user-b"), null)));
     }
 
     @Test
@@ -318,6 +339,7 @@ class CreateReservationHandlerTest {
 
         var missingQueue = new CreateReservationHandler(
                 null,
+                TEST_KEY,
                 message -> fail("Should not send without a queue URL")
         );
 
@@ -331,6 +353,7 @@ class CreateReservationHandlerTest {
 
         var unavailable = new CreateReservationHandler(
                 QUEUE,
+                TEST_KEY,
                 message -> {
                     throw new IllegalStateException(
                             "private-queue-details"
@@ -352,6 +375,7 @@ class CreateReservationHandlerTest {
 
         var noReceipt = new CreateReservationHandler(
                 QUEUE,
+                TEST_KEY,
                 message -> SendMessageResponse.builder()
                         .messageId(" ")
                         .build()
