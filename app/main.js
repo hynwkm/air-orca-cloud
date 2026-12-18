@@ -1336,66 +1336,8 @@ function reservationNotice(message, error = false) {
 async function loadReservations() {
   if (!active()) return;
 
-  const owner = identity.sub;
   const el = $("reservations");
-  el.replaceChildren();
-
-  try {
-    const response = await api("/reservations", "GET", undefined, true);
-    const list = response.data.reservations || [];
-
-    if (!active() || identity.sub !== owner) return;
-
-    const filter = $("booking-number").value.trim().toUpperCase();
-    const rows = list.filter(
-      (r) => !filter || String(r.pnr).toUpperCase() === filter,
-    );
-
-    if (!rows.length) {
-      el.textContent = "조회 가능한 본인 예약이 없습니다.";
-      return;
-    }
-
-    for (const r of rows) {
-      const item = document.createElement("details");
-      item.className = "reservation-card";
-      item.open = true;
-
-      const summary = document.createElement("summary");
-      const statusLabel = {
-        CONFIRMED: "예약 확정",
-        CANCELLED: "예약 취소 완료",
-      };
-
-      summary.textContent =
-        "예약번호 " + r.pnr + " · " + (statusLabel[r.status] || r.status);
-
-      const detail = document.createElement("p");
-      detail.textContent = describe(r.legs);
-      item.append(summary, detail);
-
-      if (r.status === "CONFIRMED") {
-        const tools = document.createElement("div");
-        tools.className = "reservation-tools";
-
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "cancel-booking";
-        button.textContent = "예약 취소";
-        button.disabled = true;
-
-        const note = document.createElement("small");
-        note.textContent = "취소 API 연동 후 이용 가능합니다.";
-
-        tools.append(button, note);
-        item.append(tools);
-      }
-
-      el.append(item);
-    }
-  } catch (e) {
-    if (active() && identity.sub === owner) el.textContent = e.message;
-  }
+  el.textContent = "해당 기능 미구현";
 }
 
 $("lookup-form").onsubmit = async (e) => {
