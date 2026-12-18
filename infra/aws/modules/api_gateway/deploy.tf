@@ -6,26 +6,25 @@ resource "aws_api_gateway_deployment" "airline" {
     aws_api_gateway_integration.search_flights,
     aws_api_gateway_integration.get_seat_availability,
     aws_api_gateway_integration.create_reservation,
-    aws_api_gateway_integration.get_booking_request,
     aws_api_gateway_integration.handle_payment,
 
     aws_lambda_permission.search_flights,
     aws_lambda_permission.get_seat_availability,
     aws_lambda_permission.create_reservation,
-    aws_lambda_permission.get_booking_request,
     aws_lambda_permission.handle_payment,
 
     aws_api_gateway_integration.flights_options,
     aws_api_gateway_integration.seats_options,
     aws_api_gateway_integration.reservations_options,
-    aws_api_gateway_integration.booking_request_options,
     aws_api_gateway_integration.payments_options,
 
     aws_api_gateway_integration_response.flights_options,
     aws_api_gateway_integration_response.seats_options,
     aws_api_gateway_integration_response.reservations_options,
-    aws_api_gateway_integration_response.booking_request_options,
-    aws_api_gateway_integration_response.payments_options
+    aws_api_gateway_integration_response.payments_options,
+
+    aws_api_gateway_method.payment_result,
+    aws_api_gateway_integration.payment_result,
   ]
 
   triggers = {
@@ -57,20 +56,13 @@ resource "aws_api_gateway_deployment" "airline" {
       aws_api_gateway_method_response.reservations_options,
       aws_api_gateway_integration_response.reservations_options,
 
-      # Booking request status
-      aws_api_gateway_resource.booking_requests,
-      aws_api_gateway_resource.booking_request_id,
-      aws_api_gateway_method.get_booking_request,
-      aws_api_gateway_integration.get_booking_request,
-      aws_api_gateway_method.booking_request_options,
-      aws_api_gateway_integration.booking_request_options,
-      aws_api_gateway_method_response.booking_request_options,
-      aws_api_gateway_integration_response.booking_request_options,
-
       # Payment
       aws_api_gateway_resource.payments,
       aws_api_gateway_method.handle_payment,
       aws_api_gateway_integration.handle_payment,
+      aws_api_gateway_resource.payment_result,
+      aws_api_gateway_method.payment_result,
+      aws_api_gateway_integration.payment_result,
       aws_api_gateway_method.payments_options,
       aws_api_gateway_integration.payments_options,
       aws_api_gateway_method_response.payments_options,

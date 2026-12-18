@@ -5,7 +5,6 @@ locals {
     create_reservation    = aws_iam_role.create_reservation.arn
     process_reservation   = aws_iam_role.process_reservation.arn
     handle_payment        = aws_iam_role.handle_payment.arn
-    get_booking_request   = aws_iam_role.get_booking_request.arn
   }
 }
 
@@ -81,7 +80,6 @@ resource "aws_lambda_function" "lambda" {
     aws_iam_role_policy_attachment.create_reservation,
     aws_iam_role_policy_attachment.process_reservation,
     aws_iam_role_policy_attachment.handle_payment_logs,
-    aws_iam_role_policy_attachment.get_booking_request
   ]
 }
 

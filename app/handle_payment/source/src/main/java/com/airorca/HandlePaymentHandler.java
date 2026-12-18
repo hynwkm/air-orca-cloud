@@ -59,7 +59,23 @@ public class HandlePaymentHandler implements
                     ? event.getResource()
                     : event.getPath();
 
+            if (context != null && context.getLogger() != null) {
+                context.getLogger().log(
+                        "Payment route: method=" + event.getHttpMethod()
+                        + ", resource=" + event.getResource()
+                        + ", path=" + event.getPath()
+                );
+            }
+
             String route = event.getHttpMethod() + " " + resource;
+
+            if ("/api/reservations".equals(resource)) {
+                route = event.getHttpMethod() + " /reservations";
+            } else if ("/api/payments".equals(resource)) {
+                route = event.getHttpMethod() + " /payments";
+            } else if ("/api/payments/result".equals(resource)) {
+                route = event.getHttpMethod() + " /payments/result";
+            }
 
             if ("GET /reservations".equals(route)) {
                 return ApiResponse.success(
@@ -101,7 +117,8 @@ public class HandlePaymentHandler implements
             if (context != null && context.getLogger() != null) {
                 context.getLogger().log(
                         "Payment request failed: "
-                        + failure.getClass().getSimpleName()
+                        + failure.getClass().getName()
+                        + ": " + failure.getMessage()
                 );
             }
 

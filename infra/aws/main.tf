@@ -123,11 +123,6 @@ module "lambdas" {
       secret_arn = module.db.app_secret_arns.write
     }
 
-    get_booking_request = {
-      host       = module.db.proxy_reader_endpoint
-      database   = module.db.database_name
-      secret_arn = module.db.app_secret_arns.read
-    }
   }
 
 
@@ -170,13 +165,6 @@ module "lambdas" {
       timeout            = 25
       memory_size        = 1024
     }
-
-    get_booking_request = {
-      handler            = "com.airorca.GetBookingRequestHandler::handleRequest"
-      deployment_package = "${local.build_dir}/get-booking-request.jar"
-      timeout            = 25
-      memory_size        = 512
-    }
   }
 }
 
@@ -212,13 +200,11 @@ module "api_gateway" {
   handle_payment_lambda_invoke_arn        = module.lambdas.handle_payment_invoke_arn
   create_reservation_lambda_invoke_arn    = module.lambdas.create_reservation_producer_invoke_arn
   search_flights_lambda_invoke_arn        = module.lambdas.search_flights_invoke_arn
-  get_booking_request_lambda_invoke_arn   = module.lambdas.get_booking_request_invoke_arn
 
   search_flights_function_name        = module.lambdas.search_flights_function_name
   get_seat_availability_function_name = module.lambdas.get_seat_availability_function_name
   create_reservation_function_name    = module.lambdas.create_reservation_producer_function_name
   handle_payment_function_name        = module.lambdas.handle_payment_function_name
-  get_booking_request_function_name   = module.lambdas.get_booking_request_function_name
 
   cognito_user_pool_arn = module.cognito.user_pool_arn
 }

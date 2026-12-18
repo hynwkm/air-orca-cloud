@@ -860,12 +860,24 @@ $("confirm-seats").onclick = async () => {
   payStatus("예약 요청을 처리하고 있습니다.");
 
   try {
-    const response = await realSubmit({
-      ...payload,
-      requestId: pendingAttempt.requestId,
-    });
+    const savedReservation =
+      reservationAttempt?.requestId === pendingAttempt.requestId
+        ? reservationAttempt
+        : null;
 
-    const holdResult = await waitForHold(response.confirmation_token);
+    if (!savedReservation) {
+      const response = await realSubmit({
+        ...payload,
+        requestId: pendingAttempt.requestId,
+      });
+
+      reservationAttempt = {
+        requestId: pendingAttempt.requestId,
+        confirmationToken: response.confirmation_token,
+      };
+    }
+
+    const holdResult = await waitForHold(reservationAttempt.confirmationToken);
 
     if (holdResult.status !== "PAYMENT_PENDING") {
       throw Error("좌석 확보 실패 또는 예약 만료: " + holdResult.status);
@@ -1414,10 +1426,16 @@ function renderAuth() {
     authStatus("로그인 후 회원 서비스를 이용할 수 있습니다.");
   }
 }
-
 function setIdentity(claims) {
   identity = claims;
   clearTimeout(expiryTimer);
+
+  reservationAttempt = claims
+    ? JSON.parse(
+        sessionStorage.getItem(RESERVATION + "." + claims.sub) || "null",
+      )
+    : null;
+
   renderAuth();
 
   if (claims) {

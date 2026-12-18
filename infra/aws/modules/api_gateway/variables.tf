@@ -59,13 +59,3 @@ variable "handle_payment_function_name" {
   description = "The function name of the handle payment"
   type        = string
 }
-
-variable "get_booking_request_lambda_invoke_arn" {
-  description = "Invocation ARN of the booking request retrieval Lambda function"
-  type        = string
-}
-
-variable "get_booking_request_function_name" {
-  description = "The function name of the get booking request"
-  type        = string
-}

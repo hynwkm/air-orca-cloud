@@ -43,11 +43,3 @@ output "handle_payment_function_name" {
   value       = aws_lambda_function.lambda["handle_payment"].function_name
 }
 
-output "get_booking_request_invoke_arn" {
-  value = aws_lambda_function.lambda["get_booking_request"].invoke_arn
-}
-
-output "get_booking_request_function_name" {
-  description = "Get booking request Lambda function name"
-  value       = aws_lambda_function.lambda["get_booking_request"].function_name
-}

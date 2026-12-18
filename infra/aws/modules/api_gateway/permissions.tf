@@ -33,12 +33,3 @@ resource "aws_lambda_permission" "handle_payment" {
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_api_gateway_rest_api.airline.execution_arn}/*/*"
 }
-
-
-resource "aws_lambda_permission" "get_booking_request" {
-  statement_id  = "AllowAPIGatewayInvokeGetBookingRequest"
-  action        = "lambda:InvokeFunction"
-  function_name = var.get_booking_request_function_name
-  principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_api_gateway_rest_api.airline.execution_arn}/*/*"
-}

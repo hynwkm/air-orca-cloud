@@ -51,6 +51,14 @@ public final class ProcessReservationHandler
 
             } catch (SQLException | RuntimeException processingFailure) {
 
+                if (context != null && context.getLogger() != null) {
+                    context.getLogger().log(
+                            "RESERVATION_PROCESSING_ERROR: "
+                            + processingFailure
+                            + "\n"
+                    );
+                }
+
                 throw failure(context, "RESERVATION_PROCESSING_ERROR");
             }
 
