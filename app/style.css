@@ -398,11 +398,6 @@ table {
   color: var(--navy);
 }
 
-.status.receipt h3 {
-  margin: 0 0 8px;
-  color: var(--blue);
-}
-
 .error {
   color: #a12e2e;
   background: #fff0f0;
@@ -750,10 +745,6 @@ table {
   margin: 14px 0 18px;
 }
 
-#flight-cards h3 {
-  margin: 8px 0 2px;
-}
-
 .seat-panel,
 .reservation-card {
   border-top: 1px solid var(--line);
@@ -769,6 +760,15 @@ table {
 .seat-panel h3 {
   margin: 24px 0 10px;
   font-size: 17px;
+}
+
+.status.receipt h3 {
+  margin: 0 0 8px;
+  color: var(--blue);
+}
+
+#flight-cards h3 {
+  margin: 8px 0 2px;
 }
 
 .flight-card {

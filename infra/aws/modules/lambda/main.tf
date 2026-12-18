@@ -13,6 +13,8 @@ locals {
 # Keep this key stable across deployments and FIFO retries. Only its ARN and
 # version are passed to the producer. The key itself stays out of Terraform state.
 resource "aws_secretsmanager_secret" "reservation_token" {
+  #checkov:skip=CKV_AWS_149:This lab uses the AWS managed Secrets Manager key for encryption.
+  #checkov:skip=CKV2_AWS_57:Reservation retries require a stable signing key until version-aware rotation is implemented.
   name_prefix = "${var.project_name}/reservation-token-"
 }
 

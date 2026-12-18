@@ -62,6 +62,7 @@ resource "aws_api_gateway_deployment" "airline" {
       aws_api_gateway_method.handle_payment,
       aws_api_gateway_integration.handle_payment,
       aws_api_gateway_resource.payment_result,
+      aws_api_gateway_model.payment_result.schema,
       aws_api_gateway_method.payment_result,
       aws_api_gateway_integration.payment_result,
       aws_api_gateway_method.payments_options,

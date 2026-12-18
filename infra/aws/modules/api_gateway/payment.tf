@@ -73,12 +73,36 @@ resource "aws_api_gateway_resource" "payment_result" {
 }
 
 
+resource "aws_api_gateway_model" "payment_result" {
+  rest_api_id  = aws_api_gateway_rest_api.airline.id
+  name         = "PaymentResultRequest"
+  content_type = "application/json"
+
+  schema = jsonencode({
+    "$schema" = "http://json-schema.org/draft-04/schema#"
+    type      = "object"
+    required  = ["confirmation_token"]
+    properties = {
+      confirmation_token = {
+        type    = "string"
+        pattern = "^[A-Za-z0-9_-]{43}$"
+      }
+    }
+    additionalProperties = false
+  })
+}
+
 resource "aws_api_gateway_method" "payment_result" {
   rest_api_id   = aws_api_gateway_rest_api.airline.id
   resource_id   = aws_api_gateway_resource.payment_result.id
   http_method   = "POST"
   authorization = "COGNITO_USER_POOLS"
   authorizer_id = aws_api_gateway_authorizer.airline_authorizer.id
+
+  request_validator_id = aws_api_gateway_request_validator.body_and_parameters.id
+  request_models = {
+    "application/json" = aws_api_gateway_model.payment_result.name
+  }
 }
 
 resource "aws_api_gateway_integration" "payment_result" {
