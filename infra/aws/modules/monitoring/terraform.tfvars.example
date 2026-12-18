@@ -1,0 +1,55 @@
+# 실제 환경에 맞게 값을 수정한 뒤 terraform.tfvars로 복사하여 사용하세요.
+env = {
+  region                = "ap-northeast-2"
+  waf_region            = "us-east-1"
+  name_prefix           = "air-orca-dev"
+  grafana_role_name     = "example-grafana-role"
+  booking_function_name = "air-orca-dev-booking-worker"
+  booking_dlq_name      = "air-orca-dev-booking-dlq.fifo"
+
+  # 선택 설정. 기본은 WAF Count, Grafana 정책 관리, SNS 알림 없음이다.
+  # enforce_waf_rules      = false
+  # waf_rate_limit         = 2000
+  # manage_grafana_policy  = true
+  # alarm_topic_arns       = ["arn:aws:sns:ap-northeast-2:123456789012:air-orca-alerts"]
+  # waf_logging            = { log_group_arn = "arn:aws:logs:us-east-1:123456789012:log-group:aws-waf-logs-air-orca" }
+  # grafana_log_group_arns = ["arn:aws:logs:us-east-1:123456789012:log-group:aws-waf-logs-air-orca"]
+
+  # Air Orca 설계 가이드(11~12쪽) 확장 CloudWatch 알람 (필요한 대상만 주석 해제)
+  # enable_lambda_throttle_alarms = true
+  # booking_queue_name            = "air-orca-dev-booking.fifo"
+  # aurora_instance_ids           = { writer = "air-orca-dev-aurora-1", reader = "air-orca-dev-aurora-2" }
+  # aurora_instance_memory_gib    = 16
+  # rds_proxy_name                = "air-orca-dev-rds-proxy"
+  # api_gateway                   = { api_name = "air-orca-dev-booking-api", stage = "prod" }
+
+  # 서비스 역할을 외부에서 관리할 때도 함수별 알람을 켤 수 있다. (최대 6종 Lambda 지원)
+  # additional_function_names = {
+  #   lookup         = "air-orca-dev-flight-search"
+  #   seats          = "air-orca-dev-seat-lookup"
+  #   reservations   = "air-orca-dev-my-reservations"
+  #   payment_result = "air-orca-dev-payment-result"
+  #   intake         = "air-orca-dev-booking-intake"
+  # }
+
+  # 이 루트에서 역할 4개를 생성할 때는 아래 블록의 주석을 풀고 실제 값을 입력한다.
+  # service_iam = {
+  #   lookup_function_name = "air-orca-dev-flight-search"
+  #   intake_function_name = "air-orca-dev-booking-intake"
+  #   # lookup 역할을 여러 조회 Lambda(좌석·내 예약·결제 결과 조회 등)가 공유할 때 추가한다.
+  #   # extra_lookup_functions = {
+  #   #   seats          = "air-orca-dev-seat-lookup"
+  #   #   reservations   = "air-orca-dev-my-reservations"
+  #   #   payment_result = "air-orca-dev-payment-result"
+  #   # }
+  #   booking_queue_arn    = "arn:aws:sqs:ap-northeast-2:123456789012:air-orca-dev-booking.fifo"
+  #   proxy_resource_id    = "prx-0123456789abcdef0"
+  #   db_users             = { lookup = "booking_lookup", worker = "booking_worker" }
+  #   secret_arns = {
+  #     lookup = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:air-orca/db/lookup-AbCdEf"
+  #     worker = "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:air-orca/db/worker-GhIjKl"
+  #   }
+  #   secret_kms_key_arns = ["arn:aws:kms:ap-northeast-2:123456789012:key/11111111-2222-3333-4444-555555555555"]
+  #   queue_kms_key_arn   = "arn:aws:kms:ap-northeast-2:123456789012:key/66666666-7777-8888-9999-000000000000"
+  # }
+}

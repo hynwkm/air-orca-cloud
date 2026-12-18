@@ -1,0 +1,154 @@
+---
+groups:
+  - name: air-orca-onprem-alerts
+    rules:
+      # 1. 관제 대상 무응답 (15초 주기 4회 누락 -> 주의, 8회 연속 누락 -> 심각)
+      - alert: OnPremExporterDownWarning
+        expr: up{job=~"onprem-vm|onprem-mysql"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "온프레미스 수집기 무응답 (주의): {{ $labels.job }}"
+          description: "{{ $labels.instance }} 타깃이 1분 이상 응답하지 않습니다."
+
+      - alert: OnPremExporterDownCritical
+        expr: up{job=~"onprem-vm|onprem-mysql"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "온프레미스 수집기 무응답 (심각): {{ $labels.job }}"
+          description: "{{ $labels.instance }} 타깃이 2분 이상 연속 누락되었습니다."
+
+      # 2. VM CPU 사용률 (75% 이상 10분 -> 주의, 90% 이상 5분 -> 심각)
+      - alert: OnPremVmCpuWarning
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) >= 75
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "온프레미스 VM CPU 사용률 75% 이상 (주의)"
+          description: "현재 CPU 사용률: {{ printf \"%.1f\" $value }}%"
+
+      - alert: OnPremVmCpuCritical
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) >= 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "온프레미스 VM CPU 사용률 90% 이상 (심각)"
+          description: "현재 CPU 사용률: {{ printf \"%.1f\" $value }}%"
+
+      # 3. VM 메모리 사용률 (80% 이상 10분 -> 주의, 90% 이상 5분 -> 심각)
+      - alert: OnPremVmMemoryWarning
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 >= 80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "온프레미스 VM 메모리 사용률 80% 이상 (주의)"
+          description: "현재 메모리 사용률: {{ printf \"%.1f\" $value }}%"
+
+      - alert: OnPremVmMemoryCritical
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 >= 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "온프레미스 VM 메모리 사용률 90% 이상 (심각)"
+          description: "현재 메모리 사용률: {{ printf \"%.1f\" $value }}%"
+
+      # 4. DB 디스크 사용률 (80% -> 주의, 90% -> 심각, 각 5분)
+      - alert: OnPremDbDiskWarning
+        expr: (1 - (node_filesystem_avail_bytes{mountpoint=~"/|/srv/mysql-data"} / node_filesystem_size_bytes{mountpoint=~"/|/srv/mysql-data"})) * 100 >= 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "온프레미스 디스크 사용률 80% 이상 (주의): {{ $labels.mountpoint }}"
+          description: "현재 디스크 사용률: {{ printf \"%.1f\" $value }}%"
+
+      - alert: OnPremDbDiskCritical
+        expr: (1 - (node_filesystem_avail_bytes{mountpoint=~"/|/srv/mysql-data"} / node_filesystem_size_bytes{mountpoint=~"/|/srv/mysql-data"})) * 100 >= 90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "온프레미스 디스크 사용률 90% 이상 (심각): {{ $labels.mountpoint }}"
+          description: "현재 디스크 사용률: {{ printf \"%.1f\" $value }}%"
+
+      # 같은 그룹에서 연결 상태를 먼저 계산해 DB 장애와 복제 장애를 구분한다.
+      - record: onprem:mysql_connected
+        expr: mysql_up{job="onprem-mysql"} and on(job, instance) (up{job="onprem-mysql"} == 1)
+
+      - record: onprem:mysql_replica_io_running
+        expr: |
+          {job="onprem-mysql", __name__=~"mysql_slave_status_(slave|replica)_io_running"}
+          and on(job, instance) (onprem:mysql_connected == 1)
+
+      - record: onprem:mysql_replica_sql_running
+        expr: |
+          {job="onprem-mysql", __name__=~"mysql_slave_status_(slave|replica)_sql_running"}
+          and on(job, instance) (onprem:mysql_connected == 1)
+
+      - record: onprem:mysql_replication_lag_seconds
+        expr: |
+          {job="onprem-mysql", __name__=~"mysql_slave_status_seconds_behind_(master|source)"}
+          and on(job, instance) (onprem:mysql_connected == 1)
+
+      - alert: OnPremMysqlConnectionFailed
+        expr: (up{job="onprem-mysql"} == 1) unless on(job, instance) (onprem:mysql_connected == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Exporter에서 MySQL 접속을 확인할 수 없습니다"
+          description: "DB 상태, 전용 계정의 비밀번호, db-network 연결을 확인하세요."
+
+      - alert: OnPremMysqlReplicationMetricsMissing
+        expr: |
+          (onprem:mysql_connected == 1) unless on(job, instance)
+          (onprem:mysql_replica_io_running and on(job, instance) onprem:mysql_replica_sql_running)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL에 접속했으나 복제 상태 지표가 없습니다"
+          description: "복제 채널 설정과 전용 계정의 REPLICATION CLIENT 권한을 확인하세요."
+
+      - alert: OnPremMysqlReplicationStoppedWarning
+        expr: onprem:mysql_replica_io_running != 1 or onprem:mysql_replica_sql_running != 1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "사내 MySQL 복제 스레드 비정상 (주의)"
+          description: "I/O 또는 SQL 스레드가 30초 이상 정상 실행 상태를 벗어났습니다."
+
+      - alert: OnPremMysqlReplicationStoppedCritical
+        expr: onprem:mysql_replica_io_running != 1 or onprem:mysql_replica_sql_running != 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "사내 MySQL 복제 스레드 비정상 (심각)"
+          description: "I/O 또는 SQL 스레드가 1분 이상 정상 실행 상태를 벗어났습니다."
+
+      - alert: OnPremMysqlReplicationLagWarning
+        expr: onprem:mysql_replication_lag_seconds > 30
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "사내 MySQL 복제 지연 30초 초과 (주의)"
+          description: "현재 복제 지연은 {{ $value }}초입니다."
+
+      - alert: OnPremMysqlReplicationLagCritical
+        expr: onprem:mysql_replication_lag_seconds > 60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "사내 MySQL 복제 지연 60초 초과 (심각)"
+          description: "현재 복제 지연은 {{ $value }}초입니다."

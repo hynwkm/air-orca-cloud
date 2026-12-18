@@ -1,0 +1,32 @@
+# ==============================================================================
+# [관리용 Nginx 리버스 프록시] IT팀 IP 대역 제한 및 HTTPS(8443 -> 443) 종단
+# - 공식 nginx 이미지가 기동 시 envsubst로 ${IT_TEAM_ALLOWED_CIDR} 환경 변수를 치환한다.
+# ==============================================================================
+server {
+    listen 443 ssl;
+    server_name _;
+
+    # scripts/gen-self-signed-cert.sh 로 생성한 접속 IP SAN 포함 TLS 인증서
+    ssl_certificate     /etc/nginx/certs/grafana.crt;
+    ssl_certificate_key /etc/nginx/certs/grafana.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+
+    # IT팀 관리망 대역 및 Docker 헬스체크(127.0.0.1)만 허용하고 나머지는 즉시 차단
+    allow ${IT_TEAM_ALLOWED_CIDR};
+    allow 127.0.0.1;
+    deny all;
+
+    location / {
+        proxy_pass http://grafana-monitoring:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+
+        # Grafana Live 실시간 스트림용 WebSocket 업그레이드 헤더
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}

@@ -1,0 +1,1173 @@
+{
+  "uid": "orca-integrated-overview",
+  "title": "Air Orca 통합 관제 대시보드",
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "lambda_function",
+        "label": "Lambda 함수",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "air-orca-dev-booking-worker",
+          "value": "air-orca-dev-booking-worker"
+        },
+        "query": "air-orca-dev-booking-worker"
+      },
+      {
+        "name": "booking_queue",
+        "label": "예약 FIFO 큐",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "air-orca-dev-booking.fifo",
+          "value": "air-orca-dev-booking.fifo"
+        },
+        "query": "air-orca-dev-booking.fifo"
+      },
+      {
+        "name": "booking_dlq",
+        "label": "예약 DLQ",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "air-orca-dev-booking-dlq.fifo",
+          "value": "air-orca-dev-booking-dlq.fifo"
+        },
+        "query": "air-orca-dev-booking-dlq.fifo"
+      },
+      {
+        "name": "api_name",
+        "label": "API Gateway 이름",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "air-orca-dev-booking-api",
+          "value": "air-orca-dev-booking-api"
+        },
+        "query": "air-orca-dev-booking-api"
+      },
+      {
+        "name": "api_stage",
+        "label": "API 스테이지",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "prod",
+          "value": "prod"
+        },
+        "query": "prod"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 100,
+      "type": "row",
+      "title": "AWS 서비스 상태 (CloudWatch Seoul)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 101,
+      "type": "timeseries",
+      "title": "Lambda 실행 오류 (Errors)",
+      "description": "1분간 Lambda 실행 오류 합계입니다 (심각: 1건 이상).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/Lambda",
+          "metricName": "Errors",
+          "dimensions": {
+            "FunctionName": [
+              "$lambda_function"
+            ]
+          },
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 102,
+      "type": "timeseries",
+      "title": "SQS 실패 대기열 (DLQ 메시지 수)",
+      "description": "예약 DLQ에 재처리가 필요한 메시지 수입니다 (심각: 1건 이상).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/SQS",
+          "metricName": "ApproximateNumberOfMessagesVisible",
+          "dimensions": {
+            "QueueName": [
+              "$booking_dlq"
+            ]
+          },
+          "statistic": "Maximum",
+          "period": "60",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 103,
+      "type": "timeseries",
+      "title": "예약 FIFO 가장 오래된 메시지 대기시간",
+      "description": "SQS FIFO 큐 최장 대기시간입니다 (주의: 10초 초과 2분, 심각: 30초 초과 2분).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/SQS",
+          "metricName": "ApproximateAgeOfOldestMessage",
+          "dimensions": {
+            "QueueName": [
+              "$booking_queue"
+            ]
+          },
+          "statistic": "Maximum",
+          "period": "60",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 30
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 104,
+      "type": "timeseries",
+      "title": "API Gateway 5XX 오류율",
+      "description": "5분 요청 100건 이상 기준 5XX 오류율입니다 (주의: 1% 이상, 심각: 3% 이상).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "m1",
+          "hide": true,
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApiGateway",
+          "metricName": "5XXError",
+          "dimensions": {
+            "ApiName": [
+              "$api_name"
+            ],
+            "Stage": [
+              "$api_stage"
+            ]
+          },
+          "statistic": "Sum",
+          "period": "300",
+          "id": "m1",
+          "matchExact": true
+        },
+        {
+          "refId": "m2",
+          "hide": true,
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApiGateway",
+          "metricName": "Count",
+          "dimensions": {
+            "ApiName": [
+              "$api_name"
+            ],
+            "Stage": [
+              "$api_stage"
+            ]
+          },
+          "statistic": "Sum",
+          "period": "300",
+          "id": "m2",
+          "matchExact": true
+        },
+        {
+          "refId": "e1",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "region": "ap-northeast-2",
+          "expression": "IF(m2 >= 100, (m1 / m2) * 100, 0)",
+          "label": "5XX 오류율 (%)",
+          "id": "e1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 300,
+      "type": "row",
+      "title": "온프레미스 DB 복제 상태",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 301,
+      "type": "stat",
+      "title": "Exporter 응답",
+      "description": "Prometheus가 MySQL Exporter를 수집할 수 있는지 표시합니다 (주의: 1분, 심각: 2분 무응답).",
+      "datasource": null,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"onprem-mysql\"}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "미수집",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "비정상",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 302,
+      "type": "stat",
+      "title": "MySQL 접속",
+      "description": "Exporter의 전용 계정으로 DB에 접속한 결과입니다.",
+      "datasource": null,
+      "gridPos": {
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "onprem:mysql_connected",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "미수집",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "비정상",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 303,
+      "type": "stat",
+      "title": "복제 I/O 스레드",
+      "description": "원본에서 변경 내역을 받아오는 스레드입니다 (주의: 30초, 심각: 1분 비정상).",
+      "datasource": null,
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "onprem:mysql_replica_io_running",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "미수집",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "비정상",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 304,
+      "type": "stat",
+      "title": "복제 SQL 스레드",
+      "description": "받아 온 변경 내역을 사내 DB에 적용하는 스레드입니다 (주의: 30초, 심각: 1분 비정상).",
+      "datasource": null,
+      "gridPos": {
+        "x": 18,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "onprem:mysql_replica_sql_running",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "미수집",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "비정상",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 305,
+      "type": "timeseries",
+      "title": "MySQL이 보고한 복제 지연",
+      "datasource": null,
+      "description": "복제 상태에서 보고한 지연입니다 (주의: 30초 초과 1분, 심각: 60초 초과 1분).",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "onprem:mysql_replication_lag_seconds",
+          "legendFormat": "{{db}} {{channel_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 60
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 306,
+      "type": "table",
+      "title": "사내 DB에 도착한 마지막 heartbeat",
+      "datasource": {
+        "type": "mysql",
+        "uid": "orca-onprem-mysql"
+      },
+      "description": "Grafana가 복제본에서 직접 조회합니다. 경과 시간에는 원본의 기록 주기와 복제 지연이 모두 포함됩니다. 원본이 아직 기록하지 않았다면 행이 없습니다.",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "orca-onprem-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  stream_id AS `복제 경로`,\n  sequence_no AS `마지막 순번`,\n  DATE_FORMAT(source_at_utc, '%Y-%m-%d %H:%i:%s.%f') AS `원본 기록 시각 (UTC)`,\n  TIMESTAMPDIFF(SECOND, source_at_utc, UTC_TIMESTAMP(6)) AS `마지막 갱신 후 경과 초`\nFROM replication_heartbeat\nORDER BY stream_id"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 200,
+      "type": "row",
+      "title": "온프레미스 서버 하드웨어 리소스",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Node Exporter 응답",
+      "description": "Prometheus가 호스트 Node Exporter 지표를 수집할 수 있는지 표시합니다 (주의: 1분, 심각: 2분 무응답).",
+      "datasource": null,
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"onprem-vm\"}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "미수집",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "비정상",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "정상",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "현재 CPU 사용률",
+      "description": "호스트 전체 CPU 사용률입니다 (주의: 75% 10분, 심각: 90% 5분).",
+      "datasource": null,
+      "gridPos": {
+        "x": 6,
+        "y": 35,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 - (avg by(instance) (rate(node_cpu_seconds_total{job=\"onprem-vm\",mode=\"idle\"}[2m])) * 100)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "미수집",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "현재 메모리 사용률",
+      "description": "가용 메모리(MemAvailable) 기준 메모리 사용률입니다 (주의: 80% 10분, 심각: 90% 5분).",
+      "datasource": null,
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - (node_memory_MemAvailable_bytes{job=\"onprem-vm\"} / node_memory_MemTotal_bytes{job=\"onprem-vm\"})) * 100",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "미수집",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "DB 디스크 사용률 (/srv/mysql-data)",
+      "description": "MySQL RAID 마운트 경로(/srv/mysql-data) 사용률입니다 (주의: 80% 5분, 심각: 90% 5분).",
+      "datasource": null,
+      "gridPos": {
+        "x": 18,
+        "y": 35,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - (node_filesystem_avail_bytes{job=\"onprem-vm\",mountpoint=\"/srv/mysql-data\"} / node_filesystem_size_bytes{job=\"onprem-vm\",mountpoint=\"/srv/mysql-data\"})) * 100",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "미수집",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "CPU 사용률 추이",
+      "description": "호스트 CPU 사용률(%) 시계열 추이입니다 (주의: 75%, 심각: 90%).",
+      "datasource": null,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 - (avg by(instance) (rate(node_cpu_seconds_total{job=\"onprem-vm\",mode=\"idle\"}[2m])) * 100)",
+          "legendFormat": "CPU 사용률",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "메모리 사용률 추이",
+      "description": "호스트 메모리 사용률(%) 시계열 추이입니다 (주의: 80%, 심각: 90%).",
+      "datasource": null,
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - (node_memory_MemAvailable_bytes{job=\"onprem-vm\"} / node_memory_MemTotal_bytes{job=\"onprem-vm\"})) * 100",
+          "legendFormat": "메모리 사용률",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "디스크 사용률 (/ 및 /srv/mysql-data)",
+      "description": "루트(/) 및 DB RAID(/srv/mysql-data) 파일시스템 사용률입니다 (주의: 80%, 심각: 90%).",
+      "datasource": null,
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - (node_filesystem_avail_bytes{job=\"onprem-vm\",mountpoint=~\"/|/srv/mysql-data\"} / node_filesystem_size_bytes{job=\"onprem-vm\",mountpoint=~\"/|/srv/mysql-data\"})) * 100",
+          "legendFormat": "{{mountpoint}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "디스크 / RAID I/O 처리량",
+      "description": "블록 디바이스별 읽기/쓰기 바이트 처리량입니다.",
+      "datasource": null,
+      "gridPos": {
+        "x": 12,
+        "y": 46,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(node_disk_read_bytes_total{job=\"onprem-vm\",device!~\"loop.*\"}[2m])",
+          "legendFormat": "Read {{device}}",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(node_disk_written_bytes_total{job=\"onprem-vm\",device!~\"loop.*\"}[2m])",
+          "legendFormat": "Write {{device}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "네트워크 트래픽 (수신/송신)",
+      "description": "루프백(lo) 제외 인터페이스별 네트워크 수신/송신 속도입니다.",
+      "datasource": null,
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(node_network_receive_bytes_total{job=\"onprem-vm\",device!=\"lo\"}[2m])",
+          "legendFormat": "RX {{device}}",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(node_network_transmit_bytes_total{job=\"onprem-vm\",device!=\"lo\"}[2m])",
+          "legendFormat": "TX {{device}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

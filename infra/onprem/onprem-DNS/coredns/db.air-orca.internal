@@ -1,0 +1,27 @@
+; ==============================================================================
+; Air Orca 사내망 DNS Zone 파일 (주석은 세미콜론 ';' 사용)
+; - 수정 후 반드시 아래 SOA Serial 번호를 1 이상 올려야 reload 10s가 변경을 인식함
+; ==============================================================================
+
+$ORIGIN air-orca.internal. ; 기본 도메인 접미사 (하위 호스트명에 자동 결합)
+$TTL 300                   ; 사원 PC 등 클라이언트가 응답을 캐싱할 최대 시간(초)
+
+; SOA(Start of Authority): 이 도메인 구역의 권한 및 관리 정보
+@       IN SOA  ns1.air-orca.internal. admin.air-orca.internal. (
+                2026120801 ; Serial (YYYYMMDDnn 형식 - 파일 수정 시 반드시 +1 증가)
+                3600       ; Refresh (보조 DNS 동기화 주기)
+                900        ; Retry (동기화 실패 시 재시도 간격)
+                604800     ; Expire (보조 DNS 만료 시간)
+                300 )      ; Minimum TTL (네거티브 캐싱 시간)
+
+; NS(Name Server): 이 도메인을 관리하는 네임서버 선언
+        IN NS   ns1.air-orca.internal.
+
+; ------------------------------------------------------------------------------
+; A 레코드: 사내 호스트명 -> IPv4 주소 매핑 (서비스별 실제 VM IP로 수정해 사용)
+; ------------------------------------------------------------------------------
+ns1         IN A    172.16.10.53    ; 사내 DNS 서버 IP
+staff       IN A    172.16.10.100   ; 직원용 웹/WAS (staff.air-orca.internal)
+portal      IN A    172.16.10.100   ; 사내 포털 (portal.air-orca.internal)
+grafana     IN A    172.16.10.100   ; 모니터링 대시보드 (grafana.air-orca.internal)
+db-replica  IN A    172.16.10.100   ; 온프레미스 복제 DB (db-replica.air-orca.internal)

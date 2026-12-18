@@ -1,0 +1,46 @@
+# WEB docker compose
+
+services:
+  web:
+    # Nginx 공식 이미지
+    image: nginx:stable-alpine
+
+    # 컨테이너 이름
+    container_name: airorca-web
+
+    # 자동 재시작
+    restart: unless-stopped
+
+    # WEB 서비스 포트
+    ports:
+      - "172.16.10.100:80:80"
+
+    # WAS 연결용 Docker 네트워크
+    networks:
+      - web-network
+
+    # Nginx 설정 및 정적 웹 파일, Z는 SELinux 대응
+    volumes:
+      - ./conf/default.conf:/etc/nginx/conf.d/default.conf:ro,Z
+      - ./html:/usr/share/nginx/html:ro,Z
+
+    # WEB Health Check
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    # 컨테이너 로그 관리
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# WAS와 공유하는 외부 Docker 네트워크
+networks:
+  web-network:
+    name: web-network
+    external: true

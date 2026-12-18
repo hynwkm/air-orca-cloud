@@ -1,0 +1,10 @@
+---
+apiVersion: 1
+providers:
+  - name: Air Orca On-Premises
+    orgId: 1
+    folder: Air Orca
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

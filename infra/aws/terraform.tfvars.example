@@ -1,0 +1,18 @@
+
+project_name = "your-project-name"
+environment  = "develop"
+aws_region   = "ap-northeast-2"
+
+vpc_cidr                = "10.0.0.0/16"
+availability_zone_count = 2
+
+# Custom domain for the frontend.
+# Leave empty to use the default CloudFront domain.
+domain_name = ""
+
+lambda_runtime = "java21"
+
+# Site-to-Site VPN
+enable_vpn                 = false
+customer_gateway_public_ip = ""
+onprem_replication_cidrs   = []

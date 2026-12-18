@@ -1,0 +1,596 @@
+{
+  "uid": "orca-aws-overview",
+  "title": "AWS 서비스 관제 대시보드",
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "lambda_function",
+        "label": "Lambda 함수",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "air-orca-dev-booking-worker",
+          "value": "air-orca-dev-booking-worker"
+        },
+        "query": "air-orca-dev-booking-worker"
+      },
+      {
+        "name": "booking_queue",
+        "label": "예약 FIFO 큐",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "air-orca-dev-booking.fifo",
+          "value": "air-orca-dev-booking.fifo"
+        },
+        "query": "air-orca-dev-booking.fifo"
+      },
+      {
+        "name": "booking_dlq",
+        "label": "예약 DLQ",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "air-orca-dev-booking-dlq.fifo",
+          "value": "air-orca-dev-booking-dlq.fifo"
+        },
+        "query": "air-orca-dev-booking-dlq.fifo"
+      },
+      {
+        "name": "api_name",
+        "label": "API Gateway 이름",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "air-orca-dev-booking-api",
+          "value": "air-orca-dev-booking-api"
+        },
+        "query": "air-orca-dev-booking-api"
+      },
+      {
+        "name": "api_stage",
+        "label": "API 스테이지",
+        "type": "textbox",
+        "current": {
+          "selected": true,
+          "text": "prod",
+          "value": "prod"
+        },
+        "query": "prod"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Lambda & SQS 예약 파이프라인",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Lambda 실행 오류 (Errors)",
+      "description": "1분간 Lambda 실행 오류 합계입니다 (심각: 1건 이상).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/Lambda",
+          "metricName": "Errors",
+          "dimensions": {
+            "FunctionName": [
+              "$lambda_function"
+            ]
+          },
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Lambda 동시 실행 제한 (Throttles)",
+      "description": "Lambda Throttles 발생 건수입니다 (1건 이상 발생 시 확인).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/Lambda",
+          "metricName": "Throttles",
+          "dimensions": {
+            "FunctionName": [
+              "$lambda_function"
+            ]
+          },
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Lambda 호출 수 (Invocations)",
+      "description": "1분간 Lambda 함수 호출 건수입니다.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/Lambda",
+          "metricName": "Invocations",
+          "dimensions": {
+            "FunctionName": [
+              "$lambda_function"
+            ]
+          },
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "SQS 실패 대기열 (DLQ 메시지 수)",
+      "description": "예약 DLQ에 재처리가 필요한 메시지 수입니다 (심각: 1건 이상).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/SQS",
+          "metricName": "ApproximateNumberOfMessagesVisible",
+          "dimensions": {
+            "QueueName": [
+              "$booking_dlq"
+            ]
+          },
+          "statistic": "Maximum",
+          "period": "60",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "예약 FIFO 가장 오래된 메시지 대기시간",
+      "description": "SQS FIFO 큐 최장 대기시간입니다 (주의: 10초 초과 2분, 심각: 30초 초과 2분).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/SQS",
+          "metricName": "ApproximateAgeOfOldestMessage",
+          "dimensions": {
+            "QueueName": [
+              "$booking_queue"
+            ]
+          },
+          "statistic": "Maximum",
+          "period": "60",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 30
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "API Gateway 상태",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "API Gateway 5XX 오류율",
+      "description": "5분 요청 100건 이상 기준 5XX 오류율입니다 (주의: 1% 이상, 심각: 3% 이상).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "m1",
+          "hide": true,
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApiGateway",
+          "metricName": "5XXError",
+          "dimensions": {
+            "ApiName": [
+              "$api_name"
+            ],
+            "Stage": [
+              "$api_stage"
+            ]
+          },
+          "statistic": "Sum",
+          "period": "300",
+          "id": "m1",
+          "matchExact": true
+        },
+        {
+          "refId": "m2",
+          "hide": true,
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApiGateway",
+          "metricName": "Count",
+          "dimensions": {
+            "ApiName": [
+              "$api_name"
+            ],
+            "Stage": [
+              "$api_stage"
+            ]
+          },
+          "statistic": "Sum",
+          "period": "300",
+          "id": "m2",
+          "matchExact": true
+        },
+        {
+          "refId": "e1",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 1,
+          "region": "ap-northeast-2",
+          "expression": "IF(m2 >= 100, (m1 / m2) * 100, 0)",
+          "label": "5XX 오류율 (%)",
+          "id": "e1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "API Gateway p95 응답시간 (Latency)",
+      "description": "5분 기준 API Gateway p95 응답시간입니다 (주의: 1000ms 초과, 심각: 2000ms 초과).",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "orca-cw-seoul"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "orca-cw-seoul"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApiGateway",
+          "metricName": "Latency",
+          "dimensions": {
+            "ApiName": [
+              "$api_name"
+            ],
+            "Stage": [
+              "$api_stage"
+            ]
+          },
+          "statistic": "p95",
+          "period": "300",
+          "matchExact": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1000
+              },
+              {
+                "color": "red",
+                "value": 2000
+              }
+            ]
+          },
+          "custom": {
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
