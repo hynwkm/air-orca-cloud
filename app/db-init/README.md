@@ -7,12 +7,12 @@
 기존 운항편·좌석은 유지하고 누락분만 추가한다. 예약 데이터는 생성하지 않는다.
 스키마를 별도로 복제하거나 버전별 마이그레이션 엔진을 추가하지 않는다.
 
-| 계정         | 권한                                                                |
-|------------|-------------------------------------------------------------------|
-| orca_read  | 항공편·좌석·예약·예약 상세 SELECT, seat_hold의 flight_id·seat_no·expires_at SELECT |
+| 계정         | 권한                                                                                            |
+|------------|-----------------------------------------------------------------------------------------------|
+| orca_read  | 항공편·좌석·예약·예약 상세 SELECT, seat_hold의 flight_id·seat_no·expires_at SELECT                        |
 | orca_write | 예약·예약 상세·비동기 요청 SELECT/INSERT/UPDATE, 이력 SELECT/INSERT, seat_hold SELECT/INSERT/UPDATE/DELETE |
-| orca_staff | 항공편·좌석·heartbeat SELECT, 예약·예약 상세 SELECT/UPDATE, 이력 SELECT/INSERT |
-| orca_repl  | REPLICATION SLAVE, REPLICATION CLIENT ON _._                      |
+| orca_staff | 항공편·좌석·heartbeat SELECT, 예약·예약 상세 SELECT/UPDATE, 이력 SELECT/INSERT                             |
+| orca_repl  | REPLICATION SLAVE, REPLICATION CLIENT ON _._                                                  |
 
 orca_write는 flight를 조회하고 flight_seat을 조회·잠금할 수 있다. 삭제 권한은 seat_hold에만 부여한다.
 좌석 조회와 항공편 검색은 만료되지 않은 점유를 판매 가능 좌석에서 제외한다.
