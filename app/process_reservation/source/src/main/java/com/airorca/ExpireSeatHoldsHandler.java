@@ -8,7 +8,10 @@ import com.airorca.common.DatabaseConnection;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 
-/** Periodically release abandoned bookings, including those whose seats were reclaimed. */
+/**
+ * Periodically release abandoned bookings, including those whose seats were
+ * reclaimed.
+ */
 public final class ExpireSeatHoldsHandler implements RequestHandler<Map<String, Object>, Integer> {
 
     @Override
@@ -47,9 +50,7 @@ public final class ExpireSeatHoldsHandler implements RequestHandler<Map<String, 
                 """;
         db.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
         db.setAutoCommit(false);
-        try (var select = db.prepareStatement(candidates);
-                var delete = db.prepareStatement(release);
-                var update = db.prepareStatement(expire)) {
+        try (var select = db.prepareStatement(candidates); var delete = db.prepareStatement(release); var update = db.prepareStatement(expire)) {
             int count = 0;
             try (var rows = select.executeQuery()) {
                 while (rows.next()) {

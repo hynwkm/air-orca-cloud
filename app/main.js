@@ -234,7 +234,9 @@ async function api(path, method = "GET", body, auth = false, signal) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    const error = Error("API 요청 실패 (" + res.status + "). 다시 확인해 주세요.");
+    const error = Error(
+      "API 요청 실패 (" + res.status + "). 다시 확인해 주세요.",
+    );
     error.status = res.status;
     error.code = body?.error?.code;
     error.detail = body?.error?.message;
@@ -866,9 +868,10 @@ $("confirm-seats").onclick = async () => {
 
   try {
     if (saved && saved.signature !== signature) {
-      const previous = reservationAttempt?.requestId === saved.requestId
-        ? await reservationResult(reservationAttempt.confirmationToken)
-        : null;
+      const previous =
+        reservationAttempt?.requestId === saved.requestId
+          ? await reservationResult(reservationAttempt.confirmationToken)
+          : null;
       if (identity?.sub !== owner || st !== seatState) return;
       if (!["EXPIRED", "FAILED", "SEAT_CONFLICT"].includes(previous?.status)) {
         throw Error("이전 예약 요청의 결과를 먼저 확인하세요.");
@@ -1039,7 +1042,13 @@ async function realSubmit(req) {
 
 async function reservationResult(token, signal) {
   return (
-    await api("/payments/result", "POST", { confirmation_token: token }, true, signal)
+    await api(
+      "/payments/result",
+      "POST",
+      { confirmation_token: token },
+      true,
+      signal,
+    )
   ).data;
 }
 
@@ -1210,9 +1219,10 @@ async function submitPayment(outcome) {
       throw Error("결제 승인 요청을 접수하지 못했습니다.");
     }
 
-    const r = response.status === 200
-      ? response.data
-      : await waitForFinalReservation(reservationAttempt.confirmationToken);
+    const r =
+      response.status === 200
+        ? response.data
+        : await waitForFinalReservation(reservationAttempt.confirmationToken);
 
     if (!active() || identity.sub !== owner) return;
 
@@ -1220,7 +1230,9 @@ async function submitPayment(outcome) {
       throw Error("예약번호가 누락되었습니다.");
     }
 
-    if (!["CONFIRMED", "FAILED", "SEAT_CONFLICT", "EXPIRED"].includes(r.status)) {
+    if (
+      !["CONFIRMED", "FAILED", "SEAT_CONFLICT", "EXPIRED"].includes(r.status)
+    ) {
       throw Error("확정 결과를 확인하지 못했습니다.");
     }
     clearBookingAttempt(owner);

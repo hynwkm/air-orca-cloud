@@ -6,7 +6,9 @@ GRANT SELECT ON airline.flight_seat TO 'orca_staff' @'%';
 
 GRANT SELECT, UPDATE ON airline.reservation TO 'orca_staff' @'%';
 
-GRANT SELECT, UPDATE ON airline.reservation_item TO 'orca_staff' @'%';
+GRANT
+SELECT,
+UPDATE ON airline.reservation_item TO 'orca_staff' @'%';
 
 GRANT SELECT, INSERT ON airline.operation_log TO 'orca_staff' @'%';
 
