@@ -117,36 +117,44 @@ module "lambdas" {
       secret_arn = module.db.app_secret_arns.write
     }
 
+    expire_seat_holds = {
+      host       = module.db.proxy_writer_endpoint
+      database   = module.db.database_name
+      secret_arn = module.db.app_secret_arns.write
+    }
+
     handle_payment = {
       host       = module.db.proxy_writer_endpoint
       database   = module.db.database_name
       secret_arn = module.db.app_secret_arns.write
     }
+
   }
 
 
   reservation_queue_arn = module.sqs.reservation_queue_arn
+  reservation_queue_url = module.sqs.reservation_queue_url
 
   functions = {
     search_flights = {
       handler            = "com.airorca.SearchFlightsHandler::handleRequest"
       deployment_package = "${local.build_dir}/search-flights.jar"
       # reserved_concurrent_executions = 5
-      timeout     = 45
+      timeout     = 25
       memory_size = 1024
     }
 
     get_seat_availability = {
       handler            = "com.airorca.GetSeatAvailabilityHandler::handleRequest"
       deployment_package = "${local.build_dir}/get-seat-availability.jar"
-      timeout            = 45
+      timeout            = 25
       memory_size        = 1024
     }
 
     create_reservation = {
       handler            = "com.airorca.CreateReservationHandler::handleRequest"
       deployment_package = "${local.build_dir}/create-reservation.jar"
-      timeout            = 30
+      timeout            = 25
       memory_size        = 512
     }
 
@@ -157,10 +165,17 @@ module "lambdas" {
       memory_size        = 1024
     }
 
+    expire_seat_holds = {
+      handler            = "com.airorca.ExpireSeatHoldsHandler::handleRequest"
+      deployment_package = "${local.build_dir}/process-reservation.jar"
+      timeout            = 45
+      memory_size        = 512
+    }
+
     handle_payment = {
       handler            = "com.airorca.HandlePaymentHandler::handleRequest"
       deployment_package = "${local.build_dir}/handle-payment.jar"
-      timeout            = 45
+      timeout            = 25
       memory_size        = 1024
     }
   }

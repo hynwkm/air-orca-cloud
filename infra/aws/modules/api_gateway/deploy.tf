@@ -1,3 +1,4 @@
+
 resource "aws_api_gateway_deployment" "airline" {
   rest_api_id = aws_api_gateway_rest_api.airline.id
 
@@ -6,10 +7,24 @@ resource "aws_api_gateway_deployment" "airline" {
     aws_api_gateway_integration.get_seat_availability,
     aws_api_gateway_integration.create_reservation,
     aws_api_gateway_integration.handle_payment,
+
     aws_lambda_permission.search_flights,
     aws_lambda_permission.get_seat_availability,
     aws_lambda_permission.create_reservation,
-    aws_lambda_permission.handle_payment
+    aws_lambda_permission.handle_payment,
+
+    aws_api_gateway_integration.flights_options,
+    aws_api_gateway_integration.seats_options,
+    aws_api_gateway_integration.reservations_options,
+    aws_api_gateway_integration.payments_options,
+
+    aws_api_gateway_integration_response.flights_options,
+    aws_api_gateway_integration_response.seats_options,
+    aws_api_gateway_integration_response.reservations_options,
+    aws_api_gateway_integration_response.payments_options,
+
+    aws_api_gateway_method.payment_result,
+    aws_api_gateway_integration.payment_result,
   ]
 
   triggers = {
@@ -27,25 +42,41 @@ resource "aws_api_gateway_deployment" "airline" {
       aws_api_gateway_resource.seats,
       aws_api_gateway_method.get_seat_availability,
       aws_api_gateway_integration.get_seat_availability,
+      aws_api_gateway_method.seats_options,
+      aws_api_gateway_integration.seats_options,
+      aws_api_gateway_method_response.seats_options,
+      aws_api_gateway_integration_response.seats_options,
 
       # Reservation
       aws_api_gateway_resource.reservations,
       aws_api_gateway_method.create_reservation,
       aws_api_gateway_integration.create_reservation,
+      aws_api_gateway_method.reservations_options,
+      aws_api_gateway_integration.reservations_options,
+      aws_api_gateway_method_response.reservations_options,
+      aws_api_gateway_integration_response.reservations_options,
 
       # Payment
       aws_api_gateway_resource.payments,
+      aws_api_gateway_model.payment.schema,
       aws_api_gateway_method.handle_payment,
-      aws_api_gateway_integration.handle_payment
-
+      aws_api_gateway_integration.handle_payment,
+      aws_api_gateway_resource.payment_result,
+      aws_api_gateway_model.payment_result.schema,
+      aws_api_gateway_method.payment_result,
+      aws_api_gateway_integration.payment_result,
+      aws_api_gateway_method.payments_options,
+      aws_api_gateway_integration.payments_options,
+      aws_api_gateway_method_response.payments_options,
+      aws_api_gateway_integration_response.payments_options
     ]))
   }
 
   lifecycle {
     create_before_destroy = true
   }
-
 }
+
 
 #trivy:ignore:AWS-0003
 resource "aws_api_gateway_stage" "airline" {

@@ -4,10 +4,30 @@ locals {
     get_seat_availability = aws_iam_role.get_seat_availability.arn
     create_reservation    = aws_iam_role.create_reservation.arn
     process_reservation   = aws_iam_role.process_reservation.arn
+    expire_seat_holds     = aws_iam_role.expire_seat_holds.arn
     handle_payment        = aws_iam_role.handle_payment.arn
   }
 }
 
+
+# Keep this key stable across deployments and FIFO retries. Only its ARN and
+# version are passed to the producer. The key itself stays out of Terraform state.
+resource "aws_secretsmanager_secret" "reservation_token" {
+  #checkov:skip=CKV_AWS_149:This lab uses the AWS managed Secrets Manager key for encryption.
+  #checkov:skip=CKV2_AWS_57:Reservation retries require a stable signing key until version-aware rotation is implemented.
+  name_prefix = "${var.project_name}/reservation-token-"
+}
+
+ephemeral "random_password" "reservation_token" {
+  length  = 48
+  special = false
+}
+
+resource "aws_secretsmanager_secret_version" "reservation_token" {
+  secret_id                = aws_secretsmanager_secret.reservation_token.id
+  secret_string_wo         = ephemeral.random_password.reservation_token.result
+  secret_string_wo_version = 1
+}
 
 #trivy:ignore:AWS-0066
 resource "aws_lambda_function" "lambda" {
@@ -36,20 +56,35 @@ resource "aws_lambda_function" "lambda" {
   # reserved_concurrent_executions = each.value.reserved_concurrent_executions
 
   # Database connection configuration
+
+  # Environment variables
   dynamic "environment" {
-    for_each = contains(keys(var.db_connections), each.key) ? [
-      var.db_connections[each.key]
-    ] : []
+    for_each = [merge(
+      contains(keys(var.db_connections), each.key) ? {
+        DB_HOST       = var.db_connections[each.key].host
+        DB_PORT       = "3306"
+        DB_NAME       = var.db_connections[each.key].database
+        DB_SECRET_ARN = var.db_connections[each.key].secret_arn
+      } : {},
+
+      contains(
+        ["create_reservation", "handle_payment"],
+        each.key
+        ) ? {
+        RESERVATION_QUEUE_URL = var.reservation_queue_url
+      } : {},
+
+      each.key == "create_reservation" ? {
+        TOKEN_KEY_ARN     = aws_secretsmanager_secret.reservation_token.arn
+        TOKEN_KEY_VERSION = aws_secretsmanager_secret_version.reservation_token.version_id
+      } : {}
+    )]
 
     content {
-      variables = {
-        DB_HOST       = environment.value.host
-        DB_PORT       = "3306"
-        DB_NAME       = environment.value.database
-        DB_SECRET_ARN = environment.value.secret_arn
-      }
+      variables = environment.value
     }
   }
+
 
   # VPC configuration
   vpc_config {
@@ -68,8 +103,11 @@ resource "aws_lambda_function" "lambda" {
     aws_iam_role_policy_attachment.search_flights,
     aws_iam_role_policy_attachment.get_seat_availability,
     aws_iam_role_policy_attachment.create_reservation,
+    aws_iam_role_policy.create_reservation,
     aws_iam_role_policy_attachment.process_reservation,
-    aws_iam_role_policy_attachment.handle_payment_logs
+    aws_iam_role_policy_attachment.expire_seat_holds,
+    aws_iam_role_policy.expire_seat_holds,
+    aws_iam_role_policy_attachment.handle_payment_logs,
   ]
 }
 

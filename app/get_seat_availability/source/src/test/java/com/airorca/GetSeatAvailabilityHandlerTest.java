@@ -1,12 +1,5 @@
 package com.airorca;
 
-import com.airorca.common.JsonUtils;
-import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
-import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -14,7 +7,18 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.airorca.common.JsonUtils;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 
 class GetSeatAvailabilityHandlerTest {
 
@@ -62,6 +66,7 @@ class GetSeatAvailabilityHandlerTest {
                     {"seats": [
                         {"code":"2A","status":"AVAILABLE","cabin_class":"ECONOMY","fare_krw":55000},
                         {"code":"2B","status":"BOOKED","cabin_class":"ECONOMY","fare_krw":55000},
+                        {"code":"2C","status":"HELD","cabin_class":"ECONOMY","fare_krw":55000},
                         {"code":"10A","status":"BLOCKED","cabin_class":"BUSINESS","fare_krw":4294967295}
                     ]}
                     """, Map.class);
@@ -94,11 +99,19 @@ class GetSeatAvailabilityHandlerTest {
             sql.execute(
                     "CREATE TABLE flight_seat (flight_id INTEGER, seat_no TEXT, cabin_class TEXT, sale_status TEXT, fare_krw INTEGER)");
             sql.execute("CREATE TABLE reservation_item (flight_id INTEGER, seat_no TEXT, leg_status TEXT)");
+            sql.execute("CREATE TABLE seat_hold (flight_id INTEGER, seat_no TEXT, expires_at TEXT)");
+            sql.execute("""
+                    INSERT INTO seat_hold VALUES
+                        (1, '2A', CURRENT_TIMESTAMP),
+                        (1, '2C', datetime('now', '+5 minutes')),
+                        (2, '2A', datetime('now', '+5 minutes'))
+                    """);
             sql.execute("""
                     INSERT INTO flight_seat VALUES
                         (1, '10A', 'BUSINESS', 'BLOCKED', 4294967295),
                         (1, '2B', 'ECONOMY', 'OPEN', 55000),
                         (1, '2A', 'ECONOMY', 'OPEN', 55000),
+                        (1, '2C', 'ECONOMY', 'OPEN', 55000),
                         (2, '2A', 'ECONOMY', 'OPEN', 66000)
                     """);
             sql.execute("""

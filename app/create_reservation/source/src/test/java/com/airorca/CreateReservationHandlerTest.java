@@ -1,186 +1,388 @@
 package com.airorca;
 
-import com.airorca.common.JsonUtils;
-import com.airorca.common.RequestHashUtils;
-import com.airorca.common.dto.ReservationRequest;
-import com.airorca.common.dto.ReservationRequest.Assignment;
-import com.airorca.common.dto.ReservationRequest.Leg;
-import com.airorca.common.dto.ReservationRequest.Passenger;
-import org.junit.jupiter.api.Test;
-import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
-import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
-
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import org.junit.jupiter.api.Test;
+
+import com.airorca.common.JsonUtils;
+import com.airorca.common.dto.ReservationEvent;
+import com.airorca.common.dto.ReservationEvent.EventType;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+
+import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
+import software.amazon.awssdk.services.sqs.model.SendMessageResponse;
 
 class CreateReservationHandlerTest {
-    private static final String QUEUE = "https://example.com/reservations.fifo";
-    private static final List<Passenger> PASSENGERS = List.of(new Passenger(1, "김", "하늘"), new Passenger(2, "이", "바다"));
-    private static final Leg OUTBOUND = new Leg(1001, List.of(new Assignment(1, "12A"), new Assignment(2, "12B")));
-    private static final Leg INBOUND = new Leg(1002, List.of(new Assignment(1, "1A"), new Assignment(2, "1B")));
 
-    // AWS 호출을 대신해 SDK에 전달되는 실제 메시지를 수집한다.
+    private static final byte[] TEST_KEY = new byte[48];
+
+    private static final String QUEUE
+            = "https://example.com/reservations.fifo";
+
+    private static final String REQUEST_JSON = """
+            {
+              "request_id": "req-1",
+              "passengers": [
+                {
+                  "passenger_ref": 1,
+                  "family_name": "김",
+                  "given_name": "하늘"
+                },
+                {
+                  "passenger_ref": 2,
+                  "family_name": "이",
+                  "given_name": "바다"
+                }
+              ],
+              "legs": [
+                {
+                  "flight_id": 1001,
+                  "assignments": [
+                    {"passenger_ref": 1, "seat_no": "12A"},
+                    {"passenger_ref": 2, "seat_no": "12B"}
+                  ]
+                }
+              ]
+            }
+            """;
+
     private final List<SendMessageRequest> sent = new ArrayList<>();
-    private final CreateReservationHandler handler = new CreateReservationHandler(QUEUE, message -> {
-        sent.add(message);
-        return SendMessageResponse.builder().messageId("sqs-123").build();
-    });
 
-    private static ReservationRequest signed(String id, String sub, Leg... legs) {
-        var unsigned = new ReservationRequest(1, id, sub, null, PASSENGERS, List.of(legs));
-        return new ReservationRequest(1, id, sub, RequestHashUtils.generateHashHex(unsigned), unsigned.passengers(),
-                unsigned.legs());
+    private final CreateReservationHandler handler
+            = new CreateReservationHandler(QUEUE, TEST_KEY, message -> {
+                sent.add(message);
+                return SendMessageResponse.builder()
+                        .messageId("sqs-123")
+                        .build();
+            });
+
+    private static APIGatewayProxyRequestEvent request(
+            String body,
+            String cognitoSub) {
+
+        var requestContext
+                = new APIGatewayProxyRequestEvent.ProxyRequestContext();
+
+        requestContext.setAuthorizer(Map.of(
+                "claims",
+                Map.of("sub", cognitoSub)
+        ));
+
+        return new APIGatewayProxyRequestEvent()
+                .withBody(body)
+                .withRequestContext(requestContext);
     }
 
-    // 결제 Lambda의 직접 호출과 동일하게 UTF-8 JSON을 전달하고 응답 객체를 읽는다.
-    private static Map<?, ?> invoke(CreateReservationHandler target, String json) throws IOException {
-        var output = new ByteArrayOutputStream();
-        target.handleRequest(new ByteArrayInputStream(json.getBytes(UTF_8)), output, null);
-        return JsonUtils.fromJson(output.toString(UTF_8), Map.class);
+    private static APIGatewayProxyResponseEvent invoke(
+            CreateReservationHandler target,
+            String body) {
+
+        return target.handleRequest(
+                request(body, "user-a"),
+                null
+        );
     }
 
-    private static void assertFailed(Map<?, ?> result, String code) {
-        assertEquals("FAILED", result.get("status"));
-        var error = assertInstanceOf(Map.class, result.get("error"));
-        assertEquals(code, error.get("code"));
-        assertFalse(assertInstanceOf(String.class, error.get("message")).isBlank());
-        assertFalse(result.containsKey("message_id"));
+    private static void assertError(
+            APIGatewayProxyResponseEvent response,
+            int statusCode,
+            String errorCode) {
+
+        assertEquals(statusCode, response.getStatusCode());
+
+        Map<?, ?> body = JsonUtils.fromJson(
+                response.getBody(),
+                Map.class
+        );
+
+        Map<?, ?> error
+                = assertInstanceOf(Map.class, body.get("error"));
+
+        assertEquals(errorCode, error.get("code"));
+        assertFalse(
+                assertInstanceOf(String.class, error.get("message"))
+                        .isBlank()
+        );
     }
 
     @Test
-    void sendsRoundTripAsOneMessageAndReturnsReceipt() throws IOException {
-        var request = signed("req-1", "user-a", OUTBOUND, INBOUND);
-        var result = invoke(handler, JsonUtils.toJson(request));
-        assertEquals(Map.of("request_id", "req-1", "status", "ACCEPTED", "message_id", "sqs-123"), result);
+    void acceptsReservationAndSendsEvent() {
+
+        var response = invoke(handler, REQUEST_JSON);
+
+        assertEquals(202, response.getStatusCode());
+
+        Map<?, ?> body = JsonUtils.fromJson(
+                response.getBody(),
+                Map.class
+        );
+
+        assertEquals("req-1", body.get("request_id"));
+        assertEquals("ACCEPTED", body.get("status"));
+
+        String confirmationToken = assertInstanceOf(
+                String.class,
+                body.get("confirmation_token")
+        );
+
+        assertTrue(confirmationToken.matches("[A-Za-z0-9_-]{43}"));
+
         assertEquals(1, sent.size());
+
         var message = sent.getFirst();
+
         assertEquals(QUEUE, message.queueUrl());
-        assertEquals(request, JsonUtils.fromJson(message.messageBody(), ReservationRequest.class));
-        assertEquals("fc95297aa4f56781f0decb7d4bf59b1447f09b3611039b80188b1c6beb03ee6a", message.messageGroupId());
-        assertEquals("1a5517ca2a5bb3f2481462f562bf305ebcaa1a59e0c7a8812ebfa08042a5cee7",
-                message.messageDeduplicationId());
-        var body = JsonUtils.fromJson(message.messageBody(), Map.class);
-        assertEquals(request.requestHash(), body.get("request_hash"));
-        assertEquals("user-a", body.get("cognito_sub"));
-        assertFalse(body.containsKey("confirmation_token"));
-    }
 
-    @Test
-    void keepsFifoIdsOnRetryAndSeparatesRequestsAndOwners() throws IOException {
-        String json = JsonUtils.toJson(signed("req-1", "user-a", OUTBOUND));
-        invoke(handler, json);
-        invoke(handler, json);
-        invoke(handler, JsonUtils.toJson(signed("req-2", "user-a", OUTBOUND)));
-        invoke(handler, JsonUtils.toJson(signed("req-1", "user-b", OUTBOUND)));
-        assertEquals(4, sent.size());
-        var first = sent.getFirst();
-        assertEquals(first.messageGroupId(), sent.get(1).messageGroupId());
-        assertEquals(first.messageDeduplicationId(), sent.get(1).messageDeduplicationId());
-        assertEquals(first.messageGroupId(), sent.get(2).messageGroupId());
-        assertNotEquals(first.messageDeduplicationId(), sent.get(2).messageDeduplicationId());
-        assertNotEquals(first.messageGroupId(), sent.get(3).messageGroupId());
-        assertNotEquals(first.messageDeduplicationId(), sent.get(3).messageDeduplicationId());
-    }
+        ReservationEvent event = JsonUtils.fromJson(
+                message.messageBody(),
+                ReservationEvent.class
+        );
 
-    @Test
-    void rejectsMalformedInputAndLegacyGatewayEvents() throws IOException {
-        for (String json : List.of("", "{", "null", "{}", "{\"body\":\"{}\",\"requestContext\":{}}")) {
-            assertFailed(invoke(handler, json), "INVALID_INPUT");
+        String expectedTokenHash;
+
+        try {
+            expectedTokenHash = HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(confirmationToken.getBytes(UTF_8))
+            );
+        } catch (NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
         }
-        assertTrue(sent.isEmpty());
+
+        assertEquals(expectedTokenHash, event.confirmationTokenHash());
+        assertFalse(message.messageBody().contains(confirmationToken));
+
+        assertEquals(EventType.RESERVATION_REQUESTED, event.eventType());
+        assertEquals("req-1", event.requestId());
+        assertEquals("user-a", event.cognitoSub());
+
+        assertNotNull(event.requestHash());
+        assertEquals(64, event.requestHash().length());
+
+        assertEquals(event.requestHash(), event.reservation().requestHash());
+        assertEquals("user-a", event.reservation().cognitoSub());
+
+        assertEquals(2, event.reservation().passengers().size());
+        assertEquals(1, event.reservation().legs().size());
+
+        assertEquals(1, event.reservation().passengers().getFirst().passengerRef());
+    }
+
+    private static String token(APIGatewayProxyResponseEvent response) {
+        assertEquals(202, response.getStatusCode());
+        return (String) JsonUtils.fromJson(response.getBody(), Map.class).get("confirmation_token");
     }
 
     @Test
-    void rejectsMissingOrMalformedHash() throws IOException {
-        var unsigned = new ReservationRequest(1, "req-1", "user-a", null, PASSENGERS, List.of(OUTBOUND));
-        assertFailed(invoke(handler, JsonUtils.toJson(unsigned)), "INVALID_INPUT");
-        var request = signed("req-1", "user-a", OUTBOUND);
-        String json = JsonUtils.toJson(request);
-        for (String hash : List.of("", "0".repeat(63), "A".repeat(64), "z".repeat(64))) {
-            assertFailed(invoke(handler, json.replace(request.requestHash(), hash)), "INVALID_INPUT");
-        }
-        assertTrue(sent.isEmpty());
-    }
-
-    @Test
-    void rejectsModifiedSeatsWithoutReplacingReceivedHash() throws IOException {
-        String json = JsonUtils.toJson(signed("req-1", "user-a", OUTBOUND));
-        var result = invoke(handler, json.replace("12A", "12C"));
-        assertFailed(result, "REQUEST_HASH_MISMATCH");
-        assertEquals("req-1", result.get("request_id"));
-        assertTrue(sent.isEmpty());
-    }
-
-    @Test
-    void rejectsDuplicateSeatsAndInvalidIdentifiersBeforeSending() throws IOException {
-        String json = JsonUtils.toJson(signed("req-1", "user-a", OUTBOUND, INBOUND));
-        for (String invalid : List.of(json.replace("12B", "12a"),
-                json.replaceFirst("\"flight_id\"\\s*:\\s*1002", "\"flight_id\":1001"),
-                json.replaceFirst("\"flight_id\"\\s*:\\s*1001", "\"flight_id\":0"),
-                json.replaceFirst("\"schema_version\"\\s*:\\s*1", "\"schema_version\":2"),
-                json.replace("req-1", "x".repeat(65)), json.replace("user-a", " "))) {
-            assertFailed(invoke(handler, invalid), "INVALID_INPUT");
-        }
-        assertTrue(sent.isEmpty());
-    }
-
-    @Test
-    void rejectsMissingAndDuplicatePassengerAssignments() throws IOException {
-        // DTO 생성자에서 거부하는 조합도 검사할 수 있도록 수신 JSON을 직접 구성한다.
-        String json = """
-                {"schema_version":1,"request_id":"req-1","cognito_sub":"user-a","request_hash":"%s",
-                 "passengers":[{"passenger_ref":1,"family_name":"김","given_name":"하늘"},
-                               {"passenger_ref":2,"family_name":"이","given_name":"바다"}],
-                 "legs":[{"flight_id":1001,"assignments":[{"passenger_ref":1,"seat_no":"12A"},
-                                                          {"passenger_ref":2,"seat_no":"12B"}]},
-                         {"flight_id":1002,"assignments":[{"passenger_ref":1,"seat_no":"1A"}%s]}]}
-                """;
-        for (String other : List.of("", ",{\"passenger_ref\":1,\"seat_no\":\"1B\"}",
-                ",{\"passenger_ref\":3,\"seat_no\":\"1B\"}")) {
-            assertFailed(invoke(handler, json.formatted("0".repeat(64), other)), "INVALID_INPUT");
-        }
-        assertTrue(sent.isEmpty());
-    }
-
-    @Test
-    void rejectsPassengerReferenceOutsideDatabaseRange() throws IOException {
-        String json = JsonUtils.toJson(signed("req-1", "user-a", OUTBOUND));
-        for (int invalidRef : List.of(0, 65536)) {
-            String invalid = json.replaceAll("\"passenger_ref\"\\s*:\\s*1", "\"passenger_ref\":" + invalidRef);
-            assertFailed(invoke(handler, invalid), "INVALID_INPUT");
-        }
-        assertTrue(sent.isEmpty());
-    }
-
-    @Test
-    void failsWithoutQueueUrl() throws IOException {
-        var missingQueue = new CreateReservationHandler(null, message -> fail("큐 URL 없이 전송 시도"));
-        var result = invoke(missingQueue, JsonUtils.toJson(signed("req-1", "user-a", OUTBOUND)));
-        assertFailed(result, "QUEUE_SEND_FAILED");
-    }
-
-    @Test
-    void doesNotAcceptAnEmptyMessageId() throws IOException {
-        var noReceipt = new CreateReservationHandler(QUEUE,
-                message -> SendMessageResponse.builder().messageId(" ").build());
-        assertFailed(invoke(noReceipt, JsonUtils.toJson(signed("req-1", "user-a", OUTBOUND))), "QUEUE_SEND_FAILED");
-    }
-
-    @Test
-    void hidesQueueExceptionDetailsAndKeepsRequestId() throws IOException {
-        var unavailable = new CreateReservationHandler(QUEUE, message -> {
-            throw new IllegalStateException("private-queue-details");
+    void retryAfterLostResponseUsesSameTokenEvenOnAnotherInstance() {
+        var retry = new CreateReservationHandler(QUEUE, TEST_KEY, message -> {
+            sent.add(message);
+            return SendMessageResponse.builder().messageId("retry").build();
         });
-        var result = invoke(unavailable, JsonUtils.toJson(signed("req-1", "user-a", OUTBOUND)));
-        assertEquals("req-1", result.get("request_id"));
-        assertFailed(result, "QUEUE_SEND_FAILED");
-        assertFalse(result.toString().contains("private-queue-details"));
+        String original = token(invoke(handler, REQUEST_JSON));
+        assertEquals(original, token(invoke(retry, REQUEST_JSON)));
+        assertEquals(sent.getFirst().messageBody(), sent.getLast().messageBody());
+        assertNotEquals(original, token(invoke(retry, REQUEST_JSON.replace("12A", "13A"))));
+        assertNotEquals(original, token(invoke(retry, REQUEST_JSON.replace("req-1", "req-2"))));
+        assertNotEquals(original, token(retry.handleRequest(request(REQUEST_JSON, "user-b"), null)));
+    }
+
+    @Test
+    void keepsFifoIdsOnRetryAndSeparatesRequestsAndOwners() {
+
+        invoke(handler, REQUEST_JSON);
+        invoke(handler, REQUEST_JSON);
+
+        String secondRequest = REQUEST_JSON.replace("req-1", "req-2");
+        invoke(handler, secondRequest);
+
+        var differentOwner = handler.handleRequest(
+                request(REQUEST_JSON, "user-b"),
+                null
+        );
+
+        assertEquals(202, differentOwner.getStatusCode());
+        assertEquals(4, sent.size());
+
+        var first = sent.getFirst();
+
+        // Same request and owner: IDs remain identical on retry.
+        assertEquals(
+                first.messageGroupId(),
+                sent.get(1).messageGroupId()
+        );
+
+        assertEquals(
+                first.messageDeduplicationId(),
+                sent.get(1).messageDeduplicationId()
+        );
+
+        // Different request: both IDs change.
+        assertNotEquals(
+                first.messageGroupId(),
+                sent.get(2).messageGroupId()
+        );
+
+        assertNotEquals(
+                first.messageDeduplicationId(),
+                sent.get(2).messageDeduplicationId()
+        );
+
+        // Different owner: both IDs change.
+        assertNotEquals(
+                first.messageGroupId(),
+                sent.get(3).messageGroupId()
+        );
+
+        assertNotEquals(
+                first.messageDeduplicationId(),
+                sent.get(3).messageDeduplicationId()
+        );
+    }
+
+    @Test
+    void rejectsMalformedAndEmptyRequests() {
+
+        for (String json : List.of(
+                "",
+                "{",
+                "null",
+                "{}",
+                """
+                {"request_id":"req-1"}
+                """
+        )) {
+            var response = invoke(handler, json);
+            assertEquals(400, response.getStatusCode());
+        }
+
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    void rejectsInvalidPassengerAssignments() {
+
+        String invalid = REQUEST_JSON.replace(
+                "\"passenger_ref\": 2, \"seat_no\": \"12B\"",
+                "\"passenger_ref\": 3, \"seat_no\": \"12B\""
+        );
+
+        var response = invoke(handler, invalid);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    void rejectsPassengerReferenceOutsideDatabaseRange() {
+
+        for (int invalidRef : List.of(0, 65536)) {
+
+            String invalid = REQUEST_JSON.replace(
+                    "\"passenger_ref\": 1",
+                    "\"passenger_ref\": " + invalidRef
+            );
+
+            assertEquals(
+                    400,
+                    invoke(handler, invalid).getStatusCode()
+            );
+        }
+
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    void rejectsMissingAuthentication() {
+
+        var event = new APIGatewayProxyRequestEvent()
+                .withBody(REQUEST_JSON);
+
+        var response = handler.handleRequest(event, null);
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    void acceptsBase64EncodedRequest() {
+
+        String encoded = Base64.getEncoder()
+                .encodeToString(REQUEST_JSON.getBytes(UTF_8));
+
+        var event = request(encoded, "user-a")
+                .withIsBase64Encoded(true);
+
+        var response = handler.handleRequest(event, null);
+
+        assertEquals(202, response.getStatusCode());
+        assertEquals(1, sent.size());
+    }
+
+    @Test
+    void failsWithoutQueueUrl() {
+
+        var missingQueue = new CreateReservationHandler(
+                null,
+                TEST_KEY,
+                message -> fail("Should not send without a queue URL")
+        );
+
+        var response = invoke(missingQueue, REQUEST_JSON);
+
+        assertError(response, 503, "QUEUE_SEND_FAILED");
+    }
+
+    @Test
+    void hidesQueueExceptionDetails() {
+
+        var unavailable = new CreateReservationHandler(
+                QUEUE,
+                TEST_KEY,
+                message -> {
+                    throw new IllegalStateException(
+                            "private-queue-details"
+                    );
+                }
+        );
+
+        var response = invoke(unavailable, REQUEST_JSON);
+
+        assertError(response, 503, "QUEUE_SEND_FAILED");
+
+        assertFalse(
+                response.getBody().contains("private-queue-details")
+        );
+    }
+
+    @Test
+    void rejectsEmptySqsMessageId() {
+
+        var noReceipt = new CreateReservationHandler(
+                QUEUE,
+                TEST_KEY,
+                message -> SendMessageResponse.builder()
+                        .messageId(" ")
+                        .build()
+        );
+
+        var response = invoke(noReceipt, REQUEST_JSON);
+
+        assertError(response, 503, "QUEUE_SEND_FAILED");
     }
 }

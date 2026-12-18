@@ -21,6 +21,7 @@ TABLES = {
     "operation_log",
     "replication_heartbeat",
     "booking_request",
+    "seat_hold",
 }
 _secrets_client = None
 

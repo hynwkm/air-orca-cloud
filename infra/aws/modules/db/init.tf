@@ -127,6 +127,15 @@ resource "aws_lambda_invocation" "db_init" {
   triggers = {
     cluster_resource = aws_rds_cluster.db.cluster_resource_id
     replication_host = var.replication_host
+    # Hash the initialization inputs, not timestamps in the rebuilt ZIP.
+    init_inputs = sha256(jsonencode(concat(
+      [for file in ["schema.sql", "seed.sql", "app/db-init/handler.py"] :
+        filesha256("${path.module}/../../../../${file}")
+      ],
+      [for file in fileset("${path.module}/../../../../app/db-init/grants", "*.sql") :
+        filesha256("${path.module}/../../../../app/db-init/grants/${file}")
+      ]
+    )))
     secret_versions = sha256(jsonencode({
       admin = aws_secretsmanager_secret_version.admin.version_id
       app   = { for name, secret in aws_secretsmanager_secret_version.app : name => secret.version_id }

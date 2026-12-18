@@ -224,3 +224,5 @@ megalinter-reports/
 
 .secrets/
 __pycache__/
+
+tmp/

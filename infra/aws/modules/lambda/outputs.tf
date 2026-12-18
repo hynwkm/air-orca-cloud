@@ -42,3 +42,4 @@ output "handle_payment_function_name" {
   description = "Handle payment Lambda function name"
   value       = aws_lambda_function.lambda["handle_payment"].function_name
 }
+

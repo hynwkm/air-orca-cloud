@@ -168,14 +168,15 @@ flowchart TB
    curl -fsS http://staff.air-orca.internal/health
    ```
 
-6. **AWS 구성 검증** — 2026년 12월 11일 기준 루트 모듈 통합 단계. 보안 그룹·DB·캐시 모듈 참조, SQS 모듈 이름과 출력, Lambda 배포용 JAR 5개 및 공통 레이어 ZIP 정리 필요
+6. **AWS 구성 검증** — [빌드 안내](app/db-init/README.md)에 따라 Lambda 패키지와 공통 레이어를 준비한다. 예약 처리와 만료 정리는 같은 `process-reservation.jar`를 사용한다.
 
    ```bash
+   bash scripts/build.sh
    terraform -chdir=infra/aws init -backend=false
    terraform -chdir=infra/aws validate
    ```
 
-7. **AWS 배포** — 모듈 연동과 검증을 완료한 환경에서 변경 계획 검토 후 적용
+7. **AWS 배포** — 프로젝트의 S3 백엔드를 초기화한 후 변경 계획을 검토한다. 기존 DB에서는 초기화 함수가 계정 권한을 다시 설정하므로 일시적으로 요청이 실패할 수 있다.
 
    ```bash
    terraform -chdir=infra/aws plan -out=air-orca.tfplan

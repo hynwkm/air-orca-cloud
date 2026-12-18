@@ -105,12 +105,14 @@ resource "aws_iam_role_policy" "create_reservation" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = [
-          "sqs:SendMessage",
-
-        ]
+        Effect   = "Allow"
+        Action   = ["sqs:SendMessage"]
         Resource = var.reservation_queue_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = aws_secretsmanager_secret.reservation_token.arn
       }
     ]
   })
@@ -161,11 +163,6 @@ resource "aws_iam_role_policy" "process_reservation" {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
         Resource = var.db_connections["process_reservation"].secret_arn
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["lambda:InvokeFunction"]
-        Resource = aws_lambda_function.lambda["handle_payment"].arn
       }
     ]
   })
@@ -206,6 +203,11 @@ resource "aws_iam_role_policy" "handle_payment" {
         Effect   = "Allow"
         Action   = ["secretsmanager:GetSecretValue"]
         Resource = var.db_connections["handle_payment"].secret_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["sqs:SendMessage"]
+        Resource = var.reservation_queue_arn
       }
     ]
   })
@@ -214,4 +216,13 @@ resource "aws_iam_role_policy" "handle_payment" {
 resource "aws_iam_role_policy_attachment" "handle_payment_logs" {
   role       = aws_iam_role.handle_payment.name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+}
+
+
+# IAM Role for Get Booking Request Function
+
+
+resource "aws_iam_role_policy_attachment" "create_reservation_logs" {
+  role       = aws_iam_role.create_reservation.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
